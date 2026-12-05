@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>날씨</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --card: #d3f1f7;
+    --card-dark: #a9c4ca;
+    --ink: #1b1b1b;
+    --box: #d9d9d9;
+    --ease: cubic-bezier(.22,.9,.3,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #000; overflow: hidden; }
+  body {
+    color: #fff;
+    font-family: 'Gowun Dodum', sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  #app {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    height: 100%;
+    margin: 0 auto;
+    overflow: hidden;
+  }
+
+  /* ---------- 인사 글자 ---------- */
+  #header {
+    position: absolute;
+    left: 0; right: 0;
+    top: 42%;
+    text-align: center;
+    transition: top .8s var(--ease), opacity .6s, transform .8s var(--ease);
+    z-index: 3;
+  }
+  #title {
+    font-family: 'Do Hyeon', sans-serif;
+    font-size: 44px;
+    letter-spacing: 1px;
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+  }
+  #subtitle {
+    font-size: 15px;
+    margin-top: 6px;
+    opacity: 0;
+    transition: opacity .8s;
+  }
+  #headMic {
+    width: 0; opacity: 0;
+    overflow: hidden;
+    transition: width .5s var(--ease), opacity .5s;
+    background: none; border: none; color: #fff; cursor: pointer;
+    display: inline-flex;
+  }
+  #headMic svg { width: 40px; height: 48px; }
+
+  /* ---------- 날씨 카드 ---------- */
+  #card {
+    position: absolute;
+    left: 6%; right: 6%;
+    height: 66%;
+    top: 108%;
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 34px;
+    transition: top .7s var(--ease), background .5s, opacity .5s;
+    z-index: 2;
+    overflow: hidden;
+  }
+  #card.dragging { transition: none; }
+  #card .handle {
+    width: 70px; height: 5px; border-radius: 3px;
+    background: #111;
+    margin: 14px auto 0;
+  }
+  #weather {
+    padding: 18px 24px 80px;
+    height: calc(100% - 19px);
+    display: flex; flex-direction: column;
+    transition: opacity .4s;
+  }
+  .place { font-size: 17px; text-align: center; opacity: .75; }
+  .now {
+    display: flex; align-items: center; justify-content: center;
+    gap: 12px; margin-top: 10px;
+  }
+  .now .icon { font-size: 64px; line-height: 1; }
+  .now .temp { font-family: 'Do Hyeon', sans-serif; font-size: 72px; line-height: 1; }
+  .desc { text-align: center; font-family: 'Do Hyeon', sans-serif; font-size: 28px; margin-top: 6px; }
+  .hilo { text-align: center; font-size: 16px; margin-top: 4px; opacity: .8; }
+  .grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 8px; margin-top: 18px;
+  }
+  .grid div {
+    background: rgba(255,255,255,.55);
+    border-radius: 14px;
+    padding: 10px 4px;
+    text-align: center; font-size: 13px;
+  }
+  .grid b { display: block; font-family: 'Do Hyeon', sans-serif; font-size: 20px; font-weight: normal; margin-top: 2px; }
+  .hours {
+    display: flex; justify-content: space-between;
+    margin-top: auto; padding-top: 14px;
+    border-top: 1px solid rgba(0,0,0,.12);
+  }
+  .hours div { text-align: center; font-size: 13px; }
+  .hours .hi { font-size: 22px; margin: 4px 0; }
+  .loading { margin: auto; font-family: 'Do Hyeon', sans-serif; font-size: 30px; text-align: center; }
+  .loading small { display: block; font-family: 'Gowun Dodum'; font-size: 14px; margin-top: 8px; opacity: .7; }
+
+  /* 카드 속 작은 마이크 */
+  #cardMic {
+    position: absolute;
+    right: 16px; bottom: 16px;
+    width: 50px; height: 50px; border-radius: 50%;
+    border: none; cursor: pointer;
+    background: radial-gradient(circle at 50% 40%, #8e9cf0, #4a55b8);
+    box-shadow: 0 0 0 4px rgba(120,130,230,.35);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    transition: opacity .4s;
+    z-index: 4;
+  }
+  #cardMic svg { width: 22px; height: 26px; }
+
+  /* 듣는 중 파형 */
+  #wave {
+    position: absolute; left: 0; right: 0; top: 38%;
+    display: flex; justify-content: center; align-items: center; gap: 7px;
+    height: 90px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s;
+  }
+  #wave span {
+    width: 7px; border-radius: 4px; background: #555;
+    height: 20px;
+    animation: wave 0.9s ease-in-out infinite;
+  }
+  #wave span:nth-child(2n) { animation-delay: .15s; }
+  #wave span:nth-child(3n) { animation-delay: .3s; }
+  #wave span:nth-child(5n) { animation-delay: .45s; }
+  @keyframes wave { 0%,100% { height: 18px; } 50% { height: 80px; } }
+  #card.listening #wave { opacity: 1; }
+  #card.listening #weather { opacity: .25; }
+
+  /* 질문 말풍선 */
+  #bubble {
+    position: absolute; left: 50%;
+    bottom: 13%;
+    transform: translate(-50%, 30px);
+    background: var(--card);
+    color: var(--ink);
+    padding: 12px 26px;
+    border-radius: 22px;
+    font-size: 15px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity .5s, transform .5s var(--ease);
+    z-index: 3;
+  }
+  #bubble.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* 입력창 (음성 인식 안 될 때) */
+  #typeBox {
+    position: absolute; left: 6%; right: 6%; bottom: 13%;
+    display: none; gap: 8px; z-index: 5;
+  }
+  #typeBox.show { display: flex; }
+  #typeBox input {
+    flex: 1; border: none; border-radius: 22px; padding: 12px 18px;
+    font-family: 'Gowun Dodum'; font-size: 16px; background: var(--card); color: var(--ink);
+    outline: none; user-select: text; -webkit-user-select: text;
+  }
+  #typeBox button {
+    border: none; border-radius: 22px; padding: 0 18px;
+    background: #4a55b8; color: #fff; font-family: 'Do Hyeon'; font-size: 17px;
+  }
+
+  /* 검색 결과 카드 */
+  #result {
+    position: absolute; left: 4%; right: 4%;
+    top: 2%;
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 30px;
+    padding: 18px 18px 20px;
+    transform: translateY(-120%);
+    transition: transform .8s var(--ease), opacity .5s;
+    z-index: 4;
+  }
+  #result.show { transform: translateY(0); }
+  #result h2 {
+    font-family: 'Do Hyeon', sans-serif; font-weight: normal;
+    font-size: 26px; text-align: center; margin-bottom: 12px;
+  }
+  #result .box {
+    background: var(--box);
+    border: 2px solid #222;
+    border-radius: 14px;
+    padding: 12px 14px 14px;
+  }
+  #result .box .cap { font-size: 13px; }
+  #result .box .rnow { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; }
+  #result .box .rnow .icon { font-size: 44px; }
+  #result .box .rnow .temp { font-family: 'Do Hyeon'; font-size: 52px; }
+  #result .box .rdesc { text-align: center; font-family: 'Do Hyeon'; font-size: 22px; }
+  #result .box .rhilo { text-align: center; font-size: 14px; opacity: .8; margin-top: 2px; }
+  #result .box .rgrid { display: flex; justify-content: space-around; margin-top: 10px; font-size: 13px; text-align: center; }
+  #result .box .rgrid b { display: block; font-family: 'Do Hyeon'; font-size: 18px; font-weight: normal; }
+
+  /* ---------- 상태별 배치 ---------- */
+  /* 카드 열림 */
+  #app.open #header { top: 4%; }
+  #app.open #subtitle { opacity: 1; }
+  #app.open #card { top: 20%; }
+  /* 카드 닫힘 (아래로 쓸어내림) */
+  #app.closed #header { top: 40%; }
+  #app.closed #subtitle { opacity: 1; }
+  #app.closed #card { top: 95%; }
+  #app.closed #card .handle { margin-top: 10px; }
+  /* 크게 열림 (위로 쓸어올림) → 머리말 옆 큰 마이크 */
+  #app.full #header { top: 3%; }
+  #app.full #subtitle { opacity: 0; }
+  #app.full #headMic { width: 46px; opacity: 1; }
+  #app.full #card { top: 14%; height: 72%; }
+  #app.full #cardMic { opacity: 0; pointer-events: none; }
+  /* 질문 중 */
+  #app.ask #header { top: 4%; }
+  #app.ask #subtitle { opacity: 1; }
+  #app.ask #headMic { width: 46px; opacity: 1; }
+  #app.ask #card { top: 95%; }
+  #app.ask #cardMic { opacity: 0; }
+  /* 결과 */
+  #app.answer #header { top: 66%; }
+  #app.answer #subtitle { opacity: 1; }
+  #app.answer #card { top: 95%; }
+  #app.answer #cardMic { opacity: 0; }
+
+  #app.fade { opacity: 0; transition: opacity .6s; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div id="title">
+      <span>안녕하세요</span>
+      <button id="headMic" aria-label="음성으로 묻기">
+        <svg viewBox="0 0 24 28" fill="currentColor"><rect x="7" y="1" width="10" height="16" rx="5"/><path d="M3.5 13a8.5 8.5 0 0 0 17 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="10.8" y="21" width="2.4" height="4"/><rect x="6" y="25" width="12" height="2.4" rx="1.2"/></svg>
+      </button>
+    </div>
+    <div id="subtitle">날씨를 불러오는 중이에요</div>
+  </div>
+
+  <div id="card">
+    <div class="handle"></div>
+    <div id="weather"><div class="loading">날씨 정보들<small>위치를 확인하는 중…</small></div></div>
+    <div id="wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <button id="cardMic" aria-label="음성으로 묻기">
+      <svg viewBox="0 0 24 28" fill="currentColor"><rect x="7" y="1" width="10" height="16" rx="5"/><path d="M3.5 13a8.5 8.5 0 0 0 17 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="10.8" y="21" width="2.4" height="4"/></svg>
+    </button>
+  </div>
+
+  <div id="bubble"></div>
+
+  <form id="typeBox">
+    <input id="typeInput" placeholder="예) 오늘 일본 날씨는 어때?" autocomplete="off">
+    <button type="submit">묻기</button>
+  </form>
+
+  <div id="result">
+    <h2>웹에서 찾은 결과입니다</h2>
+    <div class="box" id="resultBox"></div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const app = $('#app'), card = $('#card');
+let state = 'intro';
+function setState(s) {
+  app.classList.remove('intro','open','closed','full','ask','answer');
+  app.classList.add(s);
+  state = s;
+}
+
+/* ---------- 날씨 코드 → 글/그림 ---------- */
+const WMO = {
+  0:['맑음','☀️'],1:['대체로 맑음','🌤️'],2:['구름 조금','⛅'],3:['흐림','☁️'],
+  45:['안개','🌫️'],48:['짙은 안개','🌫️'],
+  51:['약한 이슬비','🌦️'],53:['이슬비','🌦️'],55:['강한 이슬비','🌧️'],
+  56:['어는 이슬비','🌧️'],57:['어는 이슬비','🌧️'],
+  61:['약한 비','🌦️'],63:['비','🌧️'],65:['강한 비','🌧️'],
+  66:['어는 비','🌧️'],67:['어는 비','🌧️'],
+  71:['약한 눈','🌨️'],73:['눈','🌨️'],75:['많은 눈','❄️'],77:['싸락눈','🌨️'],
+  80:['소나기','🌦️'],81:['소나기','🌧️'],82:['강한 소나기','⛈️'],
+  85:['눈 소나기','🌨️'],86:['강한 눈 소나기','❄️'],
+  95:['뇌우','⛈️'],96:['우박 뇌우','⛈️'],99:['강한 우박 뇌우','⛈️']
+};
+const wmo = c => WMO[c] || ['알 수 없음','🌡️'];
+function sentence(code) {
+  if (code <= 1) return '오늘은 맑겠습니다';
+  if (code <= 3) return code === 3 ? '오늘은 흐리겠습니다' : '오늘은 구름이 조금 있겠습니다';
+  if (code <= 48) return '오늘은 안개가 끼겠습니다';
+  if (code <= 67 || (code >= 80 && code <= 82)) return '오늘은 비가 오겠습니다';
+  if (code <= 86) return '오늘은 눈이 오겠습니다';
+  return '오늘은 천둥번개가 치겠습니다';
+}
+
+async function getWeather(lat, lon) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m` +
+    `&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
+    `&timezone=auto&forecast_days=2&wind_speed_unit=ms`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('날씨 서버 오류');
+  return r.json();
+}
+
+async function placeName(lat, lon) {
+  try {
+    const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ko`);
+    const j = await r.json();
+    return [j.principalSubdivision, j.city, j.locality].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' ') || '현재 위치';
+  } catch { return '현재 위치'; }
+}
+
+function renderMain(w, place) {
+  const c = w.current, d = w.daily;
+  const [desc, icon] = wmo(c.weather_code);
+  // 지금부터 5시간
+  const now = new Date(c.time).getTime();
+  let start = w.hourly.time.findIndex(t => new Date(t).getTime() >= now);
+  if (start < 0) start = 0;
+  let hours = '';
+  for (let i = start + 1; i <= start + 5 && i < w.hourly.time.length; i++) {
+    const h = new Date(w.hourly.time[i]).getHours();
+    hours += `<div>${h}시<div class="hi">${wmo(w.hourly.weather_code[i])[1]}</div>${Math.round(w.hourly.temperature_2m[i])}°</div>`;
+  }
+  $('#weather').innerHTML = `
+    <div class="place">📍 ${place}</div>
+    <div class="now"><span class="icon">${icon}</span><span class="temp">${Math.round(c.temperature_2m)}°</span></div>
+    <div class="desc">${desc}</div>
+    <div class="hilo">최고 ${Math.round(d.temperature_2m_max[0])}° · 최저 ${Math.round(d.temperature_2m_min[0])}°</div>
+    <div class="grid">
+      <div>체감<b>${Math.round(c.apparent_temperature)}°</b></div>
+      <div>습도<b>${c.relative_humidity_2m}%</b></div>
+      <div>바람<b>${c.wind_speed_10m.toFixed(1)}m/s</b></div>
+    </div>
+    <div class="grid" style="grid-template-columns:1fr;margin-top:8px">
+      <div>비 올 확률<b>${d.precipitation_probability_max[0] ?? 0}%</b></div>
+    </div>
+    <div class="hours">${hours}</div>`;
+  $('#subtitle').textContent = sentence(c.weather_code);
+}
+
+function renderResult(w, name) {
+  const c = w.current, d = w.daily;
+  const [desc, icon] = wmo(c.weather_code);
+  $('#resultBox').innerHTML = `
+    <div class="cap">오늘의 ${name} 날씨</div>
+    <div class="rnow"><span class="icon">${icon}</span><span class="temp">${Math.round(c.temperature_2m)}°</span></div>
+    <div class="rdesc">${desc}</div>
+    <div class="rhilo">최고 ${Math.round(d.temperature_2m_max[0])}° · 최저 ${Math.round(d.temperature_2m_min[0])}°</div>
+    <div class="rgrid">
+      <div>체감<b>${Math.round(c.apparent_temperature)}°</b></div>
+      <div>습도<b>${c.relative_humidity_2m}%</b></div>
+      <div>비 확률<b>${d.precipitation_probability_max[0] ?? 0}%</b></div>
+    </div>`;
+}
+
+/* ---------- 내 위치 날씨 ---------- */
+let myWeather = null;
+function loadMyWeather() {
+  const fallback = async (why) => {
+    // 위치를 못 받으면 서울로
+    const w = await getWeather(37.5665, 126.978);
+    myWeather = w;
+    renderMain(w, '서울 (' + why + ')');
+  };
+  if (!navigator.geolocation) return fallback('위치 사용 불가');
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const { latitude: la, longitude: lo } = pos.coords;
+    try {
+      const [w, name] = await Promise.all([getWeather(la, lo), placeName(la, lo)]);
+      myWeather = w;
+      renderMain(w, name);
+    } catch (e) {
+      $('#weather').innerHTML = `<div class="loading">날씨를 못 불러왔어요<small>${e.message}</small></div>`;
+    }
+  }, () => fallback('위치 허용 안 됨'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+}
+
+/* ---------- 질문에서 장소 찾기 ---------- */
+const COUNTRY = {
+  '일본':['도쿄',35.6762,139.6503],'한국':['서울',37.5665,126.978],'대한민국':['서울',37.5665,126.978],
+  '미국':['뉴욕',40.7128,-74.006],'중국':['베이징',39.9042,116.4074],'영국':['런던',51.5074,-0.1278],
+  '프랑스':['파리',48.8566,2.3522],'독일':['베를린',52.52,13.405],'호주':['시드니',-33.8688,151.2093],
+  '캐나다':['토론토',43.6532,-79.3832],'태국':['방콕',13.7563,100.5018],'베트남':['하노이',21.0278,105.8342],
+  '대만':['타이베이',25.033,121.5654],'이탈리아':['로마',41.9028,12.4964],'스페인':['마드리드',40.4168,-3.7038],
+  '러시아':['모스크바',55.7558,37.6173],'필리핀':['마닐라',14.5995,120.9842],'싱가포르':['싱가포르',1.3521,103.8198],
+  '인도':['뉴델리',28.6139,77.209],'브라질':['상파울루',-23.5505,-46.6333],'이집트':['카이로',30.0444,31.2357],
+  // 국내 큰 도시 (검색이 엉뚱한 산·마을을 줄 때가 있어서)
+  '서울':['',37.5665,126.978],'부산':['',35.1796,129.0756],'대구':['',35.8714,128.6014],'인천':['',37.4563,126.7052],
+  '광주':['',35.1595,126.8526],'대전':['',36.3504,127.3845],'울산':['',35.5384,129.3114],'세종':['',36.48,127.289],
+  '제주':['',33.4996,126.5312],'제주도':['',33.4996,126.5312],'수원':['',37.2636,127.0286],'강릉':['',37.7519,128.8761],
+  '춘천':['',37.8813,127.7298],'전주':['',35.8242,127.148],'포항':['',36.019,129.3435],'경주':['',35.8562,129.2247],
+  '여수':['',34.7604,127.6622],'속초':['',38.207,128.5918],'청주':['',36.6424,127.489],'창원':['',35.2281,128.6811]
+};
+function extractPlace(text) {
+  let t = text.replace(/[?？!.,]/g, ' ');
+  t = t.replace(/(오늘|내일|지금|현재)\s*/g, ' ');
+  const m = t.match(/(.+?)\s*(의\s*)?날씨/);
+  let p = (m ? m[1] : t).trim();
+  p = p.replace(/(에서|의|은|는|이|가)$/, '').trim();
+  return p.split(/\s+/).pop() || '';
+}
+async function findPlace(p) {
+  if (!p || /^(여기|우리\s*동네|내\s*위치)$/.test(p)) return null;
+  if (COUNTRY[p]) { const [city, la, lo] = COUNTRY[p]; return { label: p, sub: city, la, lo }; }
+  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(p)}&count=10&language=ko`);
+  const j = await r.json();
+  if (!j.results || !j.results.length) throw new Error(`'${p}'을(를) 못 찾았어요`);
+  // 산·공항 말고 도시를, 그중 사람 많은 곳을 고른다
+  const towns = j.results.filter(g => (g.feature_code || '').startsWith('PPL'))
+    .sort((a, b) => (b.population || 0) - (a.population || 0));
+  const g = towns[0] || j.results[0];
+  return { label: g.name, sub: g.country || '', la: g.latitude, lo: g.longitude };
+}
+
+async function answer(text) {
+  $('#bubble').textContent = text;
+  $('#bubble').classList.add('show');
+  setState('ask');
+  try {
+    const p = extractPlace(text);
+    const place = await findPlace(p);
+    let w, name;
+    if (place) { w = await getWeather(place.la, place.lo); name = place.label; }
+    else { w = myWeather || await getWeather(37.5665, 126.978); name = '우리 동네'; }
+    renderResult(w, name);
+    $('#subtitle').textContent = sentence(w.current.weather_code);
+    await wait(1400);
+    $('#bubble').classList.remove('show');
+    $('#result').classList.add('show');
+    setState('answer');
+  } catch (e) {
+    $('#bubble').textContent = e.message;
+    await wait(2200);
+    $('#bubble').classList.remove('show');
+    setState('open');
+  }
+}
+
+/* ---------- 마이크 ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let listening = false;
+function startListen() {
+  if (listening) return;
+  if (state === 'answer') closeResult();
+  setState('full');
+  if (!SR) { // 음성 인식이 안 되면 글자로 묻기
+    $('#typeBox').classList.add('show');
+    $('#typeInput').focus();
+    return;
+  }
+  const rec = new SR();
+  rec.lang = 'ko-KR';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  listening = true;
+  card.classList.add('listening');
+  rec.onresult = e => {
+    const text = e.results[0][0].transcript;
+    stopListenUI();
+    answer(text);
+  };
+  rec.onerror = () => { stopListenUI(); $('#typeBox').classList.add('show'); };
+  rec.onend = () => stopListenUI();
+  rec.start();
+}
+function stopListenUI() { listening = false; card.classList.remove('listening'); }
+$('#cardMic').addEventListener('click', e => { e.stopPropagation(); startListen(); });
+$('#headMic').addEventListener('click', e => { e.stopPropagation(); startListen(); });
+$('#typeBox').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#typeInput').value.trim();
+  if (!v) return;
+  $('#typeInput').value = '';
+  $('#typeInput').blur();
+  $('#typeBox').classList.remove('show');
+  answer(v);
+});
+
+function closeResult() {
+  $('#result').classList.remove('show');
+  if (myWeather) $('#subtitle').textContent = sentence(myWeather.current.weather_code);
+  setState('open');
+}
+$('#result').addEventListener('click', closeResult);
+
+/* ---------- 카드 쓸어올리기 / 내리기 ---------- */
+let startY = null, startTop = 0, moved = false;
+card.addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  startY = e.clientY;
+  startTop = card.offsetTop;
+  moved = false;
+  card.classList.add('dragging');
+  card.setPointerCapture(e.pointerId);
+});
+card.addEventListener('pointermove', e => {
+  if (startY === null) return;
+  const dy = e.clientY - startY;
+  if (Math.abs(dy) > 6) moved = true;
+  card.style.top = (startTop + dy) + 'px';
+});
+function endDrag(e) {
+  if (startY === null) return;
+  const dy = e.clientY - startY;
+  startY = null;
+  card.classList.remove('dragging');
+  card.style.top = '';
+  $('#typeBox').classList.remove('show');
+  if (state === 'answer' || state === 'ask') { if (dy < -40 || !moved) closeResult(); return; }
+  if (dy > 60) setState('closed');
+  else if (dy < -60) setState(state === 'closed' ? 'open' : 'full');
+  else if (!moved && state === 'closed') setState('open');
+}
+card.addEventListener('pointerup', endDrag);
+card.addEventListener('pointercancel', endDrag);
+
+/* ---------- 시작 연출 ---------- */
+const wait = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  setState('intro');
+  loadMyWeather();
+  await wait(1300);
+  $('#header').style.top = '4%';
+  await wait(500);
+  $('#subtitle').style.opacity = 1;
+  await wait(900);
+  $('#header').style.top = '';
+  $('#subtitle').style.opacity = '';
+  setState('open');
+})();
+</script>
+</body>
+</html>
