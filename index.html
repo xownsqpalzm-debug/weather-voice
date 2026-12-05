@@ -259,18 +259,82 @@
     z-index: 4;
   }
   #result.show { transform: translateY(0); }
-  #spk {
-    position: absolute; top: 14px; right: 14px; z-index: 2;
+  #spk { position: absolute; top: 14px; right: 14px; z-index: 2; }
+  .spkbtn, .cbtn {
     width: 36px; height: 36px; border-radius: 50%; padding: 0;
-    color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none;
   }
-  #spk svg { width: 20px; height: 20px; }
-  #spk .x { display: none; }
-  #spk.muted .w1, #spk.muted .w2 { display: none; }
-  #spk.muted .x { display: block; }
-  #result.speaking #spk .w1 { animation: spkw 1s ease-in-out infinite; }
-  #result.speaking #spk .w2 { animation: spkw 1s ease-in-out infinite .25s; }
-  #result.speaking #spk { box-shadow: 0 0 0 4px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.35); }
+  .spkbtn svg, .cbtn svg { width: 20px; height: 20px; }
+  .spkbtn .x { display: none; }
+  .spkbtn.muted .w1, .spkbtn.muted .w2 { display: none; }
+  .spkbtn.muted .x { display: block; }
+  #app.speaking .spkbtn .w1 { animation: spkw 1s ease-in-out infinite; }
+  #app.speaking .spkbtn .w2 { animation: spkw 1s ease-in-out infinite .25s; }
+  #app.speaking .spkbtn { box-shadow: 0 0 0 4px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.35); }
+
+  /* ---------- AI 대화 창 ---------- */
+  #chatBtn {
+    position: absolute; left: 16px; bottom: 16px; z-index: 4;
+    width: 54px; height: 54px; border-radius: 50%;
+    color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: opacity .4s;
+  }
+  #chatBtn svg { width: 26px; height: 26px; }
+  #chat {
+    position: absolute; left: 4%; right: 4%; top: 2.5%; height: 80%;
+    border-radius: 32px;
+    display: flex; flex-direction: column;
+    transform: translateY(-125%);
+    transition: transform .8s var(--ease);
+    z-index: 4;
+  }
+  #chat .chead { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 8px 20px; }
+  #chat .chead h2 { font-family: 'Do Hyeon'; font-weight: normal; font-size: 24px; display: flex; align-items: center; gap: 8px; }
+  #chat .chead h2 svg { width: 24px; height: 24px; }
+  #chat .chead .btns { display: flex; gap: 8px; }
+  #msgs {
+    position: relative; flex: 1; overflow-y: auto; padding: 6px 14px 10px;
+    touch-action: pan-y; scrollbar-width: none;
+    -webkit-mask: linear-gradient(180deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+            mask: linear-gradient(180deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+  }
+  #msgs::-webkit-scrollbar { display: none; }
+  .msg {
+    max-width: 84%; width: fit-content; padding: 10px 14px; margin: 8px 0;
+    border-radius: 20px; font-size: 15px; line-height: 1.5;
+    white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
+    user-select: text; -webkit-user-select: text;
+    animation: pop .35s var(--ease);
+  }
+  @keyframes pop { from { transform: translateY(8px) scale(.96); opacity: 0; } }
+  .msg.me { margin-left: auto; background: rgba(255,255,255,.3); border: 1px solid rgba(255,255,255,.35); border-bottom-right-radius: 6px; }
+  .msg.ai { background: rgba(10,20,40,.22); border: 1px solid rgba(255,255,255,.15); border-bottom-left-radius: 6px; }
+  .msg.sys { max-width: 100%; width: 82%; margin: 8px auto; text-align: center; font-size: 13px; background: rgba(255,255,255,.12); }
+  .msg .dots span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: #fff; animation: dot 1s infinite; }
+  .msg .dots span:nth-child(2) { animation-delay: .15s; } .msg .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes dot { 0%,100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+  .msg button.go {
+    display: block; margin: 10px auto 2px; padding: 9px 18px; border-radius: 20px;
+    border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.25); color: #fff;
+    font-family: 'Do Hyeon'; font-size: 17px; cursor: pointer;
+  }
+  .prog { height: 8px; border-radius: 4px; background: rgba(0,0,0,.2); margin-top: 8px; overflow: hidden; }
+  .prog i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg,#9fe3ff,#ffffff); transition: width .3s; }
+  .prog-t { font-size: 12px; opacity: .8; margin-top: 4px; }
+  #cform { display: flex; gap: 8px; padding: 8px 12px 14px; align-items: center; }
+  #cin {
+    flex: 1; min-width: 0; border-radius: 22px; padding: 11px 16px; border: 1px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.15); color: #fff; font-family: 'Gowun Dodum'; font-size: 15px;
+    outline: none; user-select: text; -webkit-user-select: text;
+  }
+  #cin::placeholder { color: rgba(255,255,255,.65); }
+  .cbtn.big { width: 42px; height: 42px; }
+  #app.on-air #cmic { background: rgba(220,60,60,.75); }
+  #app.chat #chat { transform: translateY(0); }
+  #app.chat #header { opacity: 0; }
+  #app.chat #card { top: 94%; }
+  #app.chat #cardMic, #app.chat #chatBtn { opacity: 0; pointer-events: none; }
+  #app.full #chatBtn, #app.ask #chatBtn, #app.answer #chatBtn { opacity: 0; pointer-events: none; }
   @keyframes spkw { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
   #result h2 { position: relative; font-family: 'Do Hyeon', sans-serif; font-weight: normal; font-size: 24px; text-align: center; margin-bottom: 12px; }
   #result .box { padding: 12px 14px 14px; }
@@ -378,6 +442,7 @@
     <div id="weather"><div class="loading">날씨 정보들<small>위치를 확인하는 중…</small></div></div>
     <div id="wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
     <div id="stopHint">누르면 듣기를 멈춰요</div>
+    <button id="chatBtn" class="glass-sm" aria-label="AI와 대화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="3"/></svg></button>
     <button id="cardMic" aria-label="음성으로 묻기">
       <svg viewBox="0 0 24 28" fill="currentColor"><rect x="7" y="1" width="10" height="16" rx="5"/><path d="M3.5 13a8.5 8.5 0 0 0 17 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="10.8" y="21" width="2.4" height="4"/></svg>
     </button>
@@ -392,7 +457,7 @@
 
   <div id="result" class="glass">
     <h2>웹에서 찾은 결과입니다</h2>
-    <button id="spk" class="glass-sm" aria-label="말하기 켜기/끄기">
+    <button id="spk" class="glass-sm spkbtn" aria-label="말하기 켜기/끄기">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/>
         <path class="w1" d="M15.5 9a4 4 0 0 1 0 6"/><path class="w2" d="M18 6.5a7.5 7.5 0 0 1 0 11"/>
@@ -401,6 +466,26 @@
     </button>
     <div class="box glass-sm" id="resultBox"></div>
     <div class="tip">누르면 닫혀요</div>
+  </div>
+
+  <div id="chat" class="glass">
+    <div class="chead">
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="3"/></svg>AI와 대화</h2>
+      <div class="btns">
+        <button id="cspk" class="glass-sm spkbtn" aria-label="말하기 켜기/끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/>
+        <path class="w1" d="M15.5 9a4 4 0 0 1 0 6"/><path class="w2" d="M18 6.5a7.5 7.5 0 0 1 0 11"/>
+        <path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/>
+      </svg></button>
+        <button id="cclose" class="glass-sm cbtn" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+    </div>
+    <div id="msgs"></div>
+    <form id="cform" autocomplete="off">
+      <input id="cin" placeholder="무엇이든 물어보세요">
+      <button type="button" id="cmic" class="glass-sm cbtn big" aria-label="말로 묻기"><svg viewBox="0 0 24 28" fill="currentColor"><rect x="7" y="1" width="10" height="16" rx="5"/><path d="M3.5 13a8.5 8.5 0 0 0 17 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="10.8" y="21" width="2.4" height="4"/></svg></button>
+      <button type="submit" class="glass-sm cbtn big" aria-label="보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </form>
   </div>
 </div>
 <canvas id="wet"></canvas>
@@ -411,7 +496,7 @@ const app = $('#app'), card = $('#card');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let state = 'intro';
 function setState(s) {
-  app.classList.remove('intro','open','closed','full','ask','answer');
+  app.classList.remove('intro','open','closed','full','ask','answer','chat');
   app.classList.add(s);
   state = s;
 }
@@ -749,6 +834,7 @@ const PANELS = [
   { el: card,          r: 36, ok: () => true },
   { el: $('#result'),  r: 32, ok: () => $('#result').classList.contains('show') },
   { el: $('#bubble'),  r: 24, ok: () => $('#bubble').classList.contains('show') },
+  { el: $('#chat'),    r: 32, ok: () => state === 'chat' },
 ];
 PANELS.forEach(p => { p.pool = []; p.beads = []; p.over = [0, 0]; });
 let fgRain = [], sparks = [], drips = [];
@@ -1061,7 +1147,7 @@ async function answer(text) {
 /* ---------- 말로 대답하기 ---------- */
 const TTS = window.speechSynthesis;
 let muted = localStorage.getItem('wv-mute') === '1', lastSpeech = '', unlocked = false;
-$('#spk').classList.toggle('muted', muted);
+document.querySelectorAll('.spkbtn').forEach(b => b.classList.toggle('muted', muted));
 const deg = t => (t < 0 ? '영하 ' : '') + Math.abs(Math.round(t)) + '도';
 function speechText(w, name, sub) {
   const c = w.current, d = w.daily;
@@ -1084,6 +1170,7 @@ function unlockSpeech() { // 휴대폰은 처음 한 번 손으로 눌러야 소
   const u = new SpeechSynthesisUtterance(' '); u.volume = 0; TTS.speak(u);
 }
 function speak(text) {
+  text = text.replace(/[*#`_~>|]/g, '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
   lastSpeech = text;
   if (!TTS || muted) return;
   TTS.cancel();
@@ -1091,22 +1178,22 @@ function speak(text) {
   u.lang = 'ko-KR'; u.rate = 1.02; u.pitch = 1.05;
   const v = TTS.getVoices().find(v => v.lang && v.lang.replace('_', '-').startsWith('ko'));
   if (v) u.voice = v;
-  u.onstart = () => $('#result').classList.add('speaking');
-  u.onend = u.onerror = () => $('#result').classList.remove('speaking');
+  u.onstart = () => app.classList.add('speaking');
+  u.onend = u.onerror = () => app.classList.remove('speaking');
   TTS.speak(u);
 }
 function stopSpeak() {
   if (TTS) TTS.cancel();
-  $('#result').classList.remove('speaking');
+  app.classList.remove('speaking');
 }
-const isSpeaking = () => $('#result').classList.contains('speaking');
-$('#spk').addEventListener('click', e => {
+const isSpeaking = () => app.classList.contains('speaking');
+document.querySelectorAll('.spkbtn').forEach(btn => btn.addEventListener('click', e => {
   e.stopPropagation();
   muted = !muted;
   localStorage.setItem('wv-mute', muted ? '1' : '0');
-  $('#spk').classList.toggle('muted', muted);
+  document.querySelectorAll('.spkbtn').forEach(b => b.classList.toggle('muted', muted));
   if (muted) stopSpeak(); else { unlocked = true; speak(lastSpeech); }
-});
+}));
 
 /* ---------- 마이크 ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1120,9 +1207,13 @@ function startListen() {
   if (isSpeaking()) return stopSpeak();   // 말하는 중이면 멈추기만
   unlockSpeech();
   if (listening) return stopListen();
-  if (state === 'answer') closeResult();
-  setState('full');
+  const inChat = state === 'chat';
+  if (!inChat) {
+    if (state === 'answer') closeResult();
+    setState('full');
+  }
   if (!SR) { // 음성 인식이 안 되면 글자로 묻기
+    if (inChat) { $('#cin').focus(); return; }
     $('#typeBox').classList.add('show');
     $('#typeInput').focus();
     return;
@@ -1137,9 +1228,9 @@ function startListen() {
   rec.onresult = e => {
     const text = e.results[0][0].transcript;
     stopListenUI();
-    answer(text);
+    route(text);
   };
-  rec.onerror = e => { const wasAborted = e.error === 'aborted'; stopListenUI(); if (!wasAborted) $('#typeBox').classList.add('show'); };
+  rec.onerror = e => { const wasAborted = e.error === 'aborted'; stopListenUI(); if (!wasAborted) { if (state === 'chat') $('#cin').focus(); else $('#typeBox').classList.add('show'); } };
   rec.onend = () => stopListenUI();
   rec.start();
 }
@@ -1154,7 +1245,164 @@ $('#typeBox').addEventListener('submit', e => {
   $('#typeInput').blur();
   $('#typeBox').classList.remove('show');
   unlockSpeech();
-  answer(v);
+  route(v);
+});
+
+/* ---------- 날씨 질문인지, 대화인지 나누기 ---------- */
+const WEATHER_Q = /날씨|기온|우산|미세먼지|일기예보/;
+function route(text) {
+  if (WEATHER_Q.test(text)) {
+    if (state === 'chat') setState('open');
+    answer(text);
+  } else {
+    openChat();
+    chatSend(text);
+  }
+}
+
+/* ---------- 휴대폰 안 AI ---------- */
+const AI_LIB = 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm';
+const ai = { state: 'none', engine: null, model: null, lib: null, history: [], busy: false, pending: null };
+const msgs = $('#msgs');
+function addMsg(who, text = '') {
+  const el = document.createElement('div');
+  el.className = 'msg ' + who;
+  el.textContent = text;
+  msgs.appendChild(el);
+  msgs.scrollTop = msgs.scrollHeight;
+  return el;
+}
+const typing = el => { el.innerHTML = '<span class="dots"><span></span><span></span><span></span></span>'; };
+function openChat() {
+  if (state === 'answer') closeResult();
+  $('#bubble').classList.remove('show');
+  $('#typeBox').classList.remove('show');
+  setState('chat');
+  if (!msgs.children.length) {
+    addMsg('ai', "안녕하세요! 무엇이든 말 걸어 보세요.\n날씨가 궁금하면 '부산 날씨 어때?'처럼 물어보면 돼요.");
+    aiStart(true); // 이미 내려받았으면 미리 켜 두기
+  }
+}
+function closeChat() {
+  stopSpeak();
+  if (ai.busy && ai.engine) ai.engine.interruptGenerate();
+  $('#cin').blur();
+  setState('open');
+}
+function sysPrompt() {
+  const now = new Date();
+  const days = ['일','월','화','수','목','금','토'];
+  let wtxt = '';
+  if (myWeather) {
+    const c = myWeather.current;
+    wtxt = ` 사용자가 있는 곳의 지금 날씨는 ${wmo(c.weather_code)[0]}, ${Math.round(c.temperature_2m)}도야.`;
+  }
+  return `너는 친절하고 재미있는 AI 친구야. 중학생과 이야기하고 있어.
+규칙:
+- 반드시 한국어로만 답해. 한자나 영어 문장을 섞지 마.
+- 해요체로, 짧게 1~3문장으로 답해. 목록이나 기호 없이 말하듯이.
+- 모르는 건 모른다고 솔직하게 말해. 지어내지 마.
+- 위험하거나 어른용인 내용은 부드럽게 거절해.
+오늘은 ${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 ${days[now.getDay()]}요일, 지금 ${now.getHours()}시 ${now.getMinutes()}분이야.${wtxt}`;
+}
+async function pickModel() {
+  if (!navigator.gpu) return null;
+  const ad = await navigator.gpu.requestAdapter().catch(() => null);
+  if (!ad) return null;
+  return ad.features.has('shader-f16') ? 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC' : 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC';
+}
+async function aiStart(quiet = false) {
+  if (ai.state !== 'none') return;
+  ai.state = 'checking';
+  const model = await pickModel();
+  if (!model) {
+    ai.state = 'unsupported';
+    if (!quiet || ai.pending) addMsg('sys', '이 휴대폰(브라우저)에서는 AI를 돌릴 수 없어요. 최신 Chrome이나 Safari로 열어 보세요. 날씨 질문은 그대로 돼요.');
+    return;
+  }
+  ai.model = model;
+  try {
+    ai.lib = ai.lib || await import(AI_LIB);
+    const cached = await ai.lib.hasModelInCache(model).catch(() => false);
+    if (cached) return aiLoad();
+    ai.state = 'none';
+    if (quiet && !ai.pending) return;
+    const el = addMsg('sys', 'AI를 처음 쓰려면 휴대폰에 AI를 내려받아야 해요.\n약 1GB라 와이파이에서 해 주세요. 한 번만 받으면 다음부터는 바로 켜져요.');
+    const b = document.createElement('button');
+    b.className = 'go'; b.textContent = 'AI 내려받기';
+    b.onclick = () => { el.remove(); aiLoad(); };
+    el.appendChild(b);
+    msgs.scrollTop = msgs.scrollHeight;
+  } catch (e) {
+    ai.state = 'none';
+    if (!quiet || ai.pending) addMsg('sys', 'AI 부품을 못 불러왔어요. 인터넷을 확인해 주세요.');
+  }
+}
+async function aiLoad() {
+  ai.state = 'loading';
+  const el = addMsg('sys', 'AI 준비 중…');
+  el.innerHTML = 'AI 준비 중…<div class="prog"><i></i></div><div class="prog-t"></div>';
+  try {
+    ai.lib = ai.lib || await import(AI_LIB);
+    ai.engine = await ai.lib.CreateWebWorkerMLCEngine(
+      new Worker('worker.js', { type: 'module' }), ai.model,
+      { initProgressCallback: r => {
+          el.querySelector('i').style.width = Math.round((r.progress || 0) * 100) + '%';
+          el.querySelector('.prog-t').textContent = Math.round((r.progress || 0) * 100) + '%';
+        } });
+    ai.state = 'ready';
+    el.innerHTML = 'AI가 준비됐어요!';
+    setTimeout(() => el.remove(), 1500);
+    if (ai.pending) { const t = ai.pending; ai.pending = null; aiReply(t); }
+  } catch (e) {
+    ai.state = 'none';
+    el.innerHTML = 'AI를 켜지 못했어요. 휴대폰 메모리가 부족하거나 지원이 안 되는 것 같아요.<br><small>' + String(e.message || e).slice(0, 120) + '</small>';
+  }
+}
+function chatSend(text) {
+  text = text.trim();
+  if (!text) return;
+  stopSpeak();
+  addMsg('me', text);
+  if (ai.state === 'ready') return aiReply(text);
+  ai.pending = text;
+  if (ai.state === 'none') aiStart();
+  else if (ai.state === 'unsupported') addMsg('sys', '이 휴대폰에서는 AI 대화가 안 돼요. 날씨 질문은 그대로 돼요.');
+}
+async function aiReply(text) {
+  if (ai.busy) { ai.engine.interruptGenerate(); await wait(150); }
+  ai.busy = true;
+  ai.history.push({ role: 'user', content: text });
+  const el = addMsg('ai'); typing(el);
+  let out = '';
+  try {
+    const chunks = await ai.engine.chat.completions.create({
+      messages: [{ role: 'system', content: sysPrompt() }, ...ai.history.slice(-10)],
+      stream: true, temperature: 0.7, top_p: 0.9, max_tokens: 220
+    });
+    for await (const ch of chunks) {
+      out += ch.choices[0]?.delta?.content || '';
+      if (out) { el.textContent = out; msgs.scrollTop = msgs.scrollHeight; }
+    }
+  } catch (e) {
+    if (!out) out = '앗, 대답하다가 문제가 생겼어요. 다시 말해 줄래요?';
+  }
+  out = out.trim() || '음… 잘 모르겠어요. 다르게 물어봐 줄래요?';
+  el.textContent = out;
+  ai.history.push({ role: 'assistant', content: out });
+  ai.busy = false;
+  speak(out);
+}
+$('#chatBtn').addEventListener('click', e => { e.stopPropagation(); unlockSpeech(); openChat(); });
+$('#cclose').addEventListener('click', e => { e.stopPropagation(); closeChat(); });
+$('#cmic').addEventListener('click', e => { e.stopPropagation(); startListen(); });
+$('#cform').addEventListener('submit', e => {
+  e.preventDefault();
+  unlockSpeech();
+  const v = $('#cin').value.trim();
+  if (!v) return;
+  $('#cin').value = '';
+  route(v);
 });
 
 function closeResult() {
