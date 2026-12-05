@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="날씨">
 <title>날씨</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -100,7 +107,36 @@
     border-radius: 18px;
   }
 
-  #app { position: relative; width: 100%; max-width: 480px; height: 100%; margin: 0 auto; overflow: hidden; }
+  #app {
+    position: relative; width: 100%; max-width: 480px; overflow: hidden;
+    /* 홈 화면 앱으로 켜면 위쪽 시계·아래쪽 막대 자리를 비워 둠 */
+    height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin: env(safe-area-inset-top) auto env(safe-area-inset-bottom);
+  }
+
+  /* ---------- 앱으로 설치 ---------- */
+  #install {
+    position: absolute; top: 10px; right: 10px; z-index: 7;
+    display: none; align-items: center; gap: 6px;
+    padding: 8px 14px 8px 10px; border-radius: 20px;
+    color: #fff; font-family: 'Gowun Dodum'; font-size: 13px; cursor: pointer;
+  }
+  #install.show { display: flex; }
+  #install svg { width: 16px; height: 16px; }
+  #app:not(.open):not(.closed) #install { display: none; }
+  #iosHint {
+    position: absolute; left: 6%; right: 6%; bottom: 6%; z-index: 8;
+    padding: 18px 18px 14px; border-radius: 26px; font-size: 15px; line-height: 1.6; text-align: center;
+    transform: translateY(140%); transition: transform .6s var(--ease);
+    background: rgba(14,24,44,.82);
+  }
+  #iosHint.show { transform: translateY(0); }
+  #iosHint b { font-family: 'Do Hyeon'; font-weight: normal; font-size: 20px; display: block; margin-bottom: 6px; }
+  #iosHint svg { width: 18px; height: 18px; vertical-align: -3px; }
+  #iosHint button {
+    margin-top: 12px; padding: 8px 22px; border-radius: 18px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.25); color: #fff; font-family: 'Do Hyeon'; font-size: 16px;
+  }
 
   /* ---------- 인사 글자 ---------- */
   #header {
@@ -427,6 +463,13 @@
 </div>
 
 <div id="app">
+  <button id="install" class="glass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>설치</button>
+  <div id="iosHint" class="glass">
+    <b>홈 화면에 앱 추가하기</b>
+    아래쪽 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> 공유 버튼을 누르고<br>
+    <b style="display:inline;font-size:16px">'홈 화면에 추가'</b>를 누르세요.
+    <br><button id="iosOk">알겠어요</button>
+  </div>
   <div id="header">
     <div id="title">
       <span>안녕하세요</span>
@@ -1450,6 +1493,40 @@ function endDrag(e) {
 }
 card.addEventListener('pointerup', endDrag);
 card.addEventListener('pointercancel', endDrag);
+
+/* ---------- 앱으로 설치 ---------- */
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installEvt = null;
+if (!standalone && localStorage.getItem('wv-install-hide') !== '1') {
+  addEventListener('beforeinstallprompt', e => {    // 안드로이드 크롬
+    e.preventDefault();
+    installEvt = e;
+    $('#install').classList.add('show');
+  });
+  if (isIOS) $('#install').classList.add('show');   // 아이폰은 직접 추가하는 방법 안내
+}
+$('#install').addEventListener('click', async e => {
+  e.stopPropagation();
+  if (installEvt) {
+    installEvt.prompt();
+    const r = await installEvt.userChoice;
+    installEvt = null;
+    if (r.outcome === 'accepted') $('#install').classList.remove('show');
+  } else if (isIOS) {
+    $('#iosHint').classList.add('show');
+  }
+});
+$('#iosOk').addEventListener('click', e => {
+  e.stopPropagation();
+  $('#iosHint').classList.remove('show');
+  $('#install').classList.remove('show');
+  localStorage.setItem('wv-install-hide', '1');
+});
+addEventListener('appinstalled', () => $('#install').classList.remove('show'));
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 
 /* ---------- 시작 연출 ---------- */
 (async () => {
