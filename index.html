@@ -89,15 +89,9 @@
     content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     background:
       radial-gradient(120% 60% at 15% 0%, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 45%),
-      radial-gradient(80% 40% at 100% 100%, rgba(255,255,255,.12) 0%, rgba(255,255,255,0) 60%),
-      linear-gradient(115deg, rgba(255,255,255,0) 42%, rgba(255,255,255,.16) 50%, rgba(255,255,255,0) 58%);
-    background-size: 100% 100%, 100% 100%, 300% 100%;
-    background-repeat: no-repeat;
-    background-position: 0 0, 0 0, 120% 0;
+      radial-gradient(80% 40% at 100% 100%, rgba(255,255,255,.12) 0%, rgba(255,255,255,0) 60%);
     mix-blend-mode: screen;
-    animation: sheen 9s ease-in-out infinite;
   }
-  @keyframes sheen { 0%, 55% { background-position: 0 0, 0 0, 120% 0; } 85%, 100% { background-position: 0 0, 0 0, -20% 0; } }
   /* 테두리 빛 */
   .glass::after {
     content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
@@ -209,7 +203,7 @@
     position: absolute; left: 5%; right: 5%;
     height: 68%; top: 108%;
     border-radius: 36px;
-    transition: top .7s var(--ease), height .7s var(--ease), opacity .5s;
+    transition: top .75s cubic-bezier(.3,1.32,.5,1), height .75s cubic-bezier(.3,1.32,.5,1), opacity .5s;
     z-index: 2;
     overflow: hidden;
   }
@@ -247,7 +241,23 @@
   .hours { display: flex; gap: 4px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; padding-bottom: 2px; }
   .hours::-webkit-scrollbar { display: none; }
   .hours > div { flex: 0 0 52px; text-align: center; font-size: 13px; padding: 4px 0; border-radius: 14px; }
-  .hours > div.cur { background: rgba(255,255,255,.18); }
+  .hours > div.cur { background: rgba(255,255,255,.18); position: relative; }
+  .hours > div.cur::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.5), 0 0 14px rgba(255,255,255,.35);
+    animation: curGlow 2.6s ease-in-out infinite;
+  }
+  @keyframes curGlow { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+  .glass, .glass-sm { overflow: hidden; }
+  span.ripple.ripple {
+    position: absolute; border-radius: 50%; pointer-events: none; z-index: 5;
+    background: radial-gradient(circle, rgba(255,255,255,.38) 0%, rgba(255,255,255,.12) 45%, rgba(255,255,255,0) 70%);
+    transform: translate(-50%,-50%) scale(0);
+    animation: rip .75s cubic-bezier(.2,.8,.3,1) forwards;
+  }
+  @keyframes rip { to { transform: translate(-50%,-50%) scale(1); opacity: 0; } }
+  #subtitle.swap { animation: subIn .7s var(--ease); }
+  @keyframes subIn { from { opacity: 0; transform: translateY(8px); filter: blur(5px); } }
   .hours .hi { font-size: 22px; margin: 4px 0 2px; }
   .hours .pp { font-size: 11px; color: #9fe3ff; height: 14px; }
   .hours .tt { font-family: 'Do Hyeon'; font-size: 17px; }
@@ -654,6 +664,26 @@ const $ = s => document.querySelector(s);
 const app = $('#app'), card = $('#card');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let state = 'intro';
+/* 날씨 문장 바꿀 때 부드럽게 */
+function setSub(text) {
+  const el = $('#subtitle');
+  if (el.textContent === text) return;
+  el.textContent = text;
+  el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
+}
+/* 유리를 누르면 물결 */
+addEventListener('pointerdown', e => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const g = e.target.closest('.glass, .glass-sm');
+  if (!g || e.target.closest('input')) return;
+  const r = g.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2;
+  const el = document.createElement('span');
+  el.className = 'ripple';
+  el.style.cssText = `left:${e.clientX - r.left}px;top:${e.clientY - r.top}px;width:${size}px;height:${size}px`;
+  g.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}, true);
+
 /* 차례로 떠오르는 애니메이션 다시 재생 */
 function stagger(root, step = 70, base = 0) {
   [...root.children].forEach((c, i) => c.style.setProperty('--d', base + i * step + 'ms'));
@@ -930,7 +960,7 @@ function renderMain(w, place) {
       <div class="tile glass-sm"><h3>${ui('eye')}가시거리</h3>
         <div class="big">${vis}</div><div class="small">${c.visibility < 1000 ? '앞이 잘 안 보여요' : c.visibility < 5000 ? '조금 뿌예요' : '잘 보여요'}</div></div>
     </div>`;
-  $('#subtitle').textContent = sentence(c.weather_code);
+  setSub(sentence(c.weather_code));
   setTheme(c.weather_code, c.is_day);
   $('#weather').querySelector('.now .temp').dataset.to = c.temperature_2m;
   prepMain();
@@ -964,7 +994,7 @@ function renderResult(w, name, sub) {
 
 /* ---------- 배경 효과 (비·눈·별·번개) ---------- */
 const bg = $('#bg'), fx = $('#fx'), ctx = fx.getContext('2d');
-let fxKind = 'night', parts = [], dpr = Math.min(2, window.devicePixelRatio || 1);
+let fxKind = 'night', parts = [], shoot = null, dpr = Math.min(2, window.devicePixelRatio || 1);
 function resize() { fx.width = innerWidth * dpr; fx.height = innerHeight * dpr; }
 addEventListener('resize', resize); resize();
 function setTheme(code, day) {
@@ -972,13 +1002,21 @@ function setTheme(code, day) {
   bg.className = t;
   fxKind = t.split(' ')[0];
   const W = fx.width, H = fx.height;
-  const n = fxKind === 'rain' ? 140 : fxKind === 'storm' ? 110 : fxKind === 'snow' ? 90 : fxKind === 'night' ? 90 : 0;
-  parts = Array.from({ length: n }, () => ({
-    x: Math.random() * W, y: Math.random() * H,
-    v: (fxKind === 'snow' ? 0.6 + Math.random() : 10 + Math.random() * 8) * dpr,
-    r: (fxKind === 'snow' ? 1.5 + Math.random() * 2.5 : 0.6 + Math.random() * 1.2) * dpr,
-    p: Math.random() * Math.PI * 2
-  }));
+  const n = fxKind === 'rain' ? 140 : fxKind === 'storm' ? 110 : fxKind === 'snow' ? 90 : fxKind === 'night' ? 90
+    : fxKind === 'sun' ? 26 : fxKind === 'cloud' ? 9 : fxKind === 'fog' ? 12 : 0;
+  parts = Array.from({ length: n }, () => {
+    if (fxKind === 'sun') return { x: Math.random() * W, y: Math.random() * H, r: (8 + Math.random() * 34) * dpr,
+      v: (.15 + Math.random() * .35) * dpr, p: Math.random() * 7, a: .05 + Math.random() * .12 };
+    if (fxKind === 'cloud' || fxKind === 'fog') return { x: Math.random() * W, y: (fxKind === 'fog' ? .3 + Math.random() * .7 : Math.random() * .6) * H,
+      r: (90 + Math.random() * 140) * dpr, v: (.12 + Math.random() * .3) * dpr, a: fxKind === 'fog' ? .12 + Math.random() * .1 : .07 + Math.random() * .08 };
+    return {
+      x: Math.random() * W, y: Math.random() * H,
+      v: (fxKind === 'snow' ? 0.6 + Math.random() : 10 + Math.random() * 8) * dpr,
+      r: (fxKind === 'snow' ? 1.5 + Math.random() * 2.5 : 0.6 + Math.random() * 1.2) * dpr,
+      p: Math.random() * Math.PI * 2
+    };
+  });
+  shoot = null;
 }
 function frame() {
   const W = fx.width, H = fx.height;
@@ -1005,6 +1043,37 @@ function frame() {
       p.p += 0.03;
       ctx.fillStyle = `rgba(255,255,255,${0.25 + 0.6 * Math.abs(Math.sin(p.p))})`;
       ctx.beginPath(); ctx.arc(p.x, p.y * 0.7, p.r, 0, 7); ctx.fill();
+    }
+    // 가끔 별똥별
+    if (!shoot && Math.random() < .004) shoot = { x: Math.random() * W * .8 + W * .2, y: Math.random() * H * .35, vx: -(9 + Math.random() * 6) * dpr, vy: (4 + Math.random() * 3) * dpr, life: 1 };
+    if (shoot) {
+      const s2 = shoot, tx = s2.x - s2.vx * 9, ty = s2.y - s2.vy * 9;
+      const g = ctx.createLinearGradient(s2.x, s2.y, tx, ty);
+      g.addColorStop(0, `rgba(255,255,255,${s2.life})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 2 * dpr; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(s2.x, s2.y); ctx.lineTo(tx, ty); ctx.stroke();
+      s2.x += s2.vx; s2.y += s2.vy; s2.life -= .018;
+      if (s2.life <= 0 || s2.x < -50) shoot = null;
+    }
+  } else if (fxKind === 'sun') {
+    // 떠다니는 빛 방울
+    for (const p of parts) {
+      p.p += .01; p.y -= p.v; p.x += Math.sin(p.p) * .3 * dpr;
+      if (p.y < -p.r) { p.y = H + p.r; p.x = Math.random() * W; }
+      const a = p.a * (.6 + .4 * Math.sin(p.p * 3));
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      g.addColorStop(0, `rgba(255,245,210,${a})`); g.addColorStop(.6, `rgba(255,235,180,${a * .5})`); g.addColorStop(1, 'rgba(255,235,180,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+    }
+  } else if (fxKind === 'cloud' || fxKind === 'fog') {
+    // 천천히 흘러가는 구름·안개
+    for (const p of parts) {
+      p.x += p.v;
+      if (p.x - p.r > W) p.x = -p.r;
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      g.addColorStop(0, `rgba(255,255,255,${p.a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r * 1.6, p.r * .7, 0, 0, 7); ctx.fill();
     }
   }
   requestAnimationFrame(frame);
@@ -1324,7 +1393,7 @@ async function answer(text) {
     if (place) { w = await getWeather(place.la, place.lo); name = place.label; sub = place.sub; }
     else { w = myWeather || await getWeather(37.5665, 126.978); name = '우리 동네'; }
     renderResult(w, name, sub);
-    $('#subtitle').textContent = sentence(w.current.weather_code);
+    setSub(sentence(w.current.weather_code));
     await wait(1400);
     $('#bubble').classList.remove('show');
     $('#result').classList.add('show');
@@ -1786,7 +1855,7 @@ function closeResult() {
   stopSpeak();
   $('#result').classList.remove('show');
   if (myWeather) {
-    $('#subtitle').textContent = sentence(myWeather.current.weather_code);
+    setSub(sentence(myWeather.current.weather_code));
     setTheme(myWeather.current.weather_code, myWeather.current.is_day);
   }
   setState('open');
