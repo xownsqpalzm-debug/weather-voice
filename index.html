@@ -302,6 +302,19 @@
   #wave span:nth-child(2n) { animation-delay: .15s; }
   #wave span:nth-child(3n) { animation-delay: .3s; }
   #wave span:nth-child(5n) { animation-delay: .45s; }
+  /* 내 목소리를 분석해서 움직일 때 */
+  .spec.live span { animation: none !important; transition: height .07s linear, opacity .1s; }
+  #cform { position: relative; }
+  #cwave {
+    position: absolute; left: 12px; right: 112px; top: 8px; bottom: 14px; border-radius: 22px;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    background: rgba(220,60,60,.35); border: 1px solid rgba(255,255,255,.35);
+    opacity: 0; pointer-events: none; transition: opacity .25s;
+  }
+  #cwave span { width: 5px; height: 6px; border-radius: 3px; background: #fff; box-shadow: 0 0 8px rgba(255,255,255,.6); animation: wave2 .9s ease-in-out infinite; }
+  #cwave span:nth-child(2n) { animation-delay: .15s; } #cwave span:nth-child(3n) { animation-delay: .3s; }
+  @keyframes wave2 { 0%,100% { height: 6px; } 50% { height: 22px; } }
+  #app.chat.on-air #cwave { opacity: 1; }
   @keyframes wave { 0%,100% { height: 18px; } 50% { height: 80px; } }
   #stopHint { position: absolute; left: 0; right: 0; top: calc(36% + 110px); text-align: center; font-size: 14px; opacity: 0; transition: opacity .3s; z-index: 3; }
   #card.listening #wave, #card.listening #stopHint { opacity: 1; }
@@ -585,7 +598,7 @@
   <div id="card" class="glass">
     <div id="grab"><div class="handle"></div></div>
     <div id="weather"><div class="loading">날씨 정보들<small>위치를 확인하는 중…</small></div></div>
-    <div id="wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div id="wave" class="spec" data-max="84"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
     <div id="stopHint">누르면 듣기를 멈춰요</div>
     <button id="chatBtn" class="glass-sm" aria-label="AI와 대화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="3"/></svg></button>
     <button id="cardMic" aria-label="음성으로 묻기">
@@ -628,6 +641,7 @@
     <div id="msgs"></div>
     <form id="cform" autocomplete="off">
       <input id="cin" placeholder="무엇이든 물어보세요">
+      <div id="cwave" class="spec" data-max="26"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
       <button type="button" id="cmic" class="glass-sm cbtn big" aria-label="말로 묻기"><svg viewBox="0 0 24 28" fill="currentColor"><rect x="7" y="1" width="10" height="16" rx="5"/><path d="M3.5 13a8.5 8.5 0 0 0 17 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="10.8" y="21" width="2.4" height="4"/></svg></button>
       <button type="submit" class="glass-sm cbtn big" aria-label="보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
     </form>
@@ -1403,6 +1417,8 @@ function startListen() {
     $('#typeInput').focus();
     return;
   }
+  // 소리 분석기는 손으로 누른 순간에 깨워 둬야 휴대폰이 허락함
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (!spec.ctx) spec.ctx = new AC(); else spec.ctx.resume(); } catch {}
   rec = new SR();
   rec.lang = 'ko-KR';
   rec.interimResults = false;
@@ -1417,9 +1433,71 @@ function startListen() {
   };
   rec.onerror = e => { const wasAborted = e.error === 'aborted'; stopListenUI(); if (!wasAborted) { if (state === 'chat') $('#cin').focus(); else $('#typeBox').classList.add('show'); } };
   rec.onend = () => stopListenUI();
+  rec.onaudiostart = () => startSpectrum();   // 마이크가 켜지면 목소리 분석 시작
   rec.start();
 }
-function stopListenUI() { listening = false; card.classList.remove('listening'); app.classList.remove('on-air'); }
+function stopListenUI() { listening = false; card.classList.remove('listening'); app.classList.remove('on-air'); stopSpectrum(); }
+
+/* ---------- 목소리 스펙트럼: 말하는 소리를 분석해서 막대가 움직임 ---------- */
+const spec = { ctx: null, stream: null, an: null, raf: 0, buf: null };
+async function startSpectrum() {
+  if (spec.stream || !navigator.mediaDevices?.getUserMedia) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    spec.ctx = spec.ctx || new AC();
+    if (spec.ctx.state === 'suspended') await spec.ctx.resume();
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    if (!listening) { stream.getTracks().forEach(t => t.stop()); return; }   // 그새 듣기가 끝났으면
+    spec.stream = stream;
+    const src = spec.ctx.createMediaStreamSource(stream);
+    spec.an = spec.ctx.createAnalyser();
+    spec.an.fftSize = 1024;
+    spec.an.smoothingTimeConstant = .72;
+    src.connect(spec.an);
+    spec.buf = new Uint8Array(spec.an.frequencyBinCount);
+    document.querySelectorAll('.spec').forEach(el => el.classList.add('live'));
+    drawSpectrum();
+  } catch (e) {
+    // 마이크를 같이 못 쓰는 폰이면 원래 출렁이는 막대 그대로
+    stopSpectrum();
+  }
+}
+function drawSpectrum() {
+  const an = spec.an;
+  if (!an) return;
+  an.getByteFrequencyData(spec.buf);
+  const hz = spec.ctx.sampleRate / an.fftSize;              // 한 칸이 몇 Hz인지
+  // 사람 목소리 대역(약 100Hz~5kHz)을 6구간으로 나눔 → 가운데가 낮은 소리, 바깥이 높은 소리
+  const edges = [100, 250, 500, 900, 1600, 2800, 5000];
+  const lv = [];
+  for (let b = 0; b < 6; b++) {
+    const i0 = Math.floor(edges[b] / hz), i1 = Math.max(i0 + 1, Math.floor(edges[b + 1] / hz));
+    let sum = 0;
+    for (let i = i0; i < i1; i++) sum += spec.buf[i];
+    let v = sum / (i1 - i0) / 255;                         // 0~1
+    v = Math.max(0, (v - .12) / .7);                       // 작은 잡음은 무시
+    lv.push(Math.min(1, Math.pow(v, .8) * (1 + b * .25)));  // 높은 소리는 약해서 조금 키움
+  }
+  document.querySelectorAll('.spec').forEach(el => {
+    const max = +el.dataset.max, min = max * .14, bars = el.children, n = bars.length, mid = (n - 1) / 2;
+    for (let i = 0; i < n; i++) {
+      const d = Math.min(5, Math.round(Math.abs(i - mid)));   // 가운데에서 떨어진 정도 → 구간
+      const v = lv[d];
+      bars[i].style.height = (min + (max - min) * v).toFixed(1) + 'px';
+      bars[i].style.opacity = (.55 + .45 * v).toFixed(2);
+    }
+  });
+  spec.raf = requestAnimationFrame(drawSpectrum);
+}
+function stopSpectrum() {
+  cancelAnimationFrame(spec.raf);
+  if (spec.stream) spec.stream.getTracks().forEach(t => t.stop());
+  spec.stream = null; spec.an = null;
+  document.querySelectorAll('.spec').forEach(el => {
+    el.classList.remove('live');
+    [...el.children].forEach(b => { b.style.height = ''; b.style.opacity = ''; });
+  });
+}
 $('#cardMic').addEventListener('click', e => { e.stopPropagation(); startListen(); });
 $('#headMic').addEventListener('click', e => { e.stopPropagation(); startListen(); });
 $('#typeBox').addEventListener('submit', e => {
