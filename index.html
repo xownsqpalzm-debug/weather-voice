@@ -115,6 +115,31 @@
     margin: env(safe-area-inset-top) auto env(safe-area-inset-bottom);
   }
 
+  /* ---------- 옷차림 캐릭터 ---------- */
+  .outfit { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 8px; margin-top: 12px; cursor: pointer; }
+  .outfit .kid { width: 96px; height: 134px; flex: none; overflow: visible; filter: drop-shadow(0 4px 8px rgba(0,0,0,.25)); }
+  .outfit h3 { font-weight: normal; font-size: 12px; opacity: .75; display: flex; align-items: center; gap: 6px; }
+  .outfit .ofmsg { font-size: 14px; line-height: 1.45; margin-top: 4px; }
+  .outfit .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .outfit .chips span { font-size: 12px; padding: 3px 9px; border-radius: 12px; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.25); }
+  .kid .all { animation: kbob 3s ease-in-out infinite; }
+  @keyframes kbob { 50% { transform: translateY(-1.6px); } }
+  .kid .eye { transform-box: fill-box; transform-origin: center; animation: blink 4.6s infinite; }
+  @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.1); } }
+  .kid .tail { transform-box: fill-box; transform-origin: top center; animation: sway 2.4s ease-in-out infinite alternate; }
+  .kid.windy .tail { animation-duration: .7s; }
+  @keyframes sway { from { transform: rotate(-10deg); } to { transform: rotate(14deg); } }
+  .kid .umb { transform-origin: 98px 70px; animation: umb 3.2s ease-in-out infinite alternate; }
+  .kid.windy .umb { animation-duration: 1.1s; }
+  @keyframes umb { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+  .kid .pom { transform-box: fill-box; transform-origin: center; animation: pom 1.4s ease-in-out infinite alternate; }
+  @keyframes pom { to { transform: translateY(-1.8px) scale(1.06); } }
+  .kid .wave { transform-origin: 82px 72px; }
+  .outfit.jump .kid { animation: kjump .7s cubic-bezier(.3,1.5,.5,1); }
+  .outfit.jump .kid .wave { animation: hi .7s ease-in-out; }
+  @keyframes kjump { 0% { transform: translateY(0) scale(1,1); } 20% { transform: translateY(3px) scale(1.06,.92); } 50% { transform: translateY(-16px) scale(.96,1.05); } 100% { transform: none; } }
+  @keyframes hi { 30%, 70% { transform: rotate(-35deg); } }
+
   /* ---------- 하루 자세히 보기 팝업 ---------- */
   #dayBg {
     position: absolute; inset: 0; z-index: 8; background: rgba(5,10,25,.5);
@@ -932,6 +957,9 @@ function renderMain(w, place) {
     <div class="desc">${desc}</div>
     <div class="hilo">최고 ${Math.round(d.temperature_2m_max[0])}° · 최저 ${Math.round(d.temperature_2m_min[0])}° · 체감 ${Math.round(c.apparent_temperature)}°</div>
     <div class="summary glass-sm">${summaryText(w)}</div>
+    ${outfitHTML({ feel: c.apparent_temperature, wet: c.weather_code >= 51 && !isSnow(c.weather_code) || (d.precipitation_probability_max[0] ?? 0) >= 60,
+      snow: isSnow(c.weather_code) || isSnow(d.weather_code[0]), uv: c.is_day ? d.uv_index_max[0] : 0, wind: c.wind_speed_10m,
+      dust: !!(w.air && w.air.pm2_5 > 35), range: d.temperature_2m_max[0] - d.temperature_2m_min[0] })}
 
     <div class="sec glass-sm"><h3>${ui('clock')}시간별 예보</h3><div class="hours">${hours}</div></div>
     <div class="sec glass-sm"><h3>${ui('cal')}7일 예보</h3><div class="days">${days}</div></div>
@@ -1580,6 +1608,130 @@ $('#typeBox').addEventListener('submit', e => {
   route(v);
 });
 
+/* ---------- 오늘 뭐 입지? 옷차림 캐릭터 ---------- */
+function outfitInfo(o) {
+  const t = o.feel;
+  const tier = t <= -5 ? 'longpad' : t <= 4 ? 'pad' : t <= 9 ? 'coat' : t <= 16 ? 'hood' : t <= 22 ? 'long' : t <= 27 ? 'tee' : 'shorts';
+  const items = {
+    longpad: ['롱패딩', '목도리', '털모자', '장갑'], pad: ['패딩', '목도리', '털모자'], coat: ['두꺼운 외투', '목도리'],
+    hood: ['후드티', '가벼운 겉옷'], long: ['긴팔 티'], tee: ['반팔', '긴바지'], shorts: ['반팔', '반바지']
+  }[tier].slice();
+  let msg = {
+    longpad: '아주 추워요! 롱패딩에 목도리, 장갑까지 꽁꽁 싸매세요.', pad: '추워요. 패딩에 목도리를 꼭 하세요.',
+    coat: '쌀쌀해요. 두꺼운 외투를 입으세요.', hood: '선선해요. 후드티나 가벼운 겉옷이 좋아요.',
+    long: '딱 좋아요. 긴팔 한 장이면 충분해요.', tee: '따뜻해요. 반팔에 긴바지가 좋아요.', shorts: '더워요! 반팔에 반바지, 물 자주 마시세요.'
+  }[tier];
+  if (o.snow) { items.push('부츠'); msg += ' 눈이 와요. 미끄러지지 않게 부츠를 신으세요.'; }
+  else if (o.wet) { items.push('우산', '장화'); msg += ' 비가 와요. 우산과 장화를 챙기세요.'; }
+  if (o.uv >= 6 && !o.wet && !o.snow) { items.push('모자', '선글라스'); msg += ' 햇빛이 강해서 모자와 선글라스도요.'; }
+  if (o.dust) { items.push('마스크'); msg += ' 미세먼지가 나빠요. 마스크 쓰세요.'; }
+  if (o.range >= 10 && (tier === 'long' || tier === 'tee' || tier === 'hood')) msg += ' 일교차가 커서 겉옷을 하나 더 챙기세요.';
+  if (o.wind >= 8) msg += ' 바람이 세요.';
+  return { tier, items, msg };
+}
+function kidSVG(info, o) {
+  const T = info.tier;
+  const SKIN = '#ffd7b5', HAIR = '#3b2a20';
+  const top = { longpad: '#2d3250', pad: '#3d6fe0', coat: '#b37a4c', hood: '#3fae7a', long: '#ff9a62', tee: '#ffcf3f', shorts: '#ff7aa8' }[T];
+  const pants = '#4a5a8a', warm = ['longpad', 'pad'].includes(T), cold = warm || T === 'coat';
+  const shortSleeve = T === 'tee' || T === 'shorts';
+  const umbrella = o.wet && !o.snow, sun = o.uv >= 6 && !o.wet && !o.snow;
+  const glove = T === 'longpad' ? '#e84a5f' : SKIN;
+  const torsoX = warm ? 35 : 39, torsoW = warm ? 50 : 42, torsoH = T === 'longpad' ? 72 : T === 'coat' ? 60 : warm ? 48 : 44;
+  let g = '';
+  // 후드 (머리 뒤)
+  if (T === 'hood') g += `<circle cx="60" cy="44" r="25" fill="${top}"/>`;
+  // 다리
+  const legTop = 104;
+  if (T === 'shorts') {
+    g += `<rect x="46" y="${legTop}" width="12" height="32" rx="5" fill="${SKIN}"/><rect x="62" y="${legTop}" width="12" height="32" rx="5" fill="${SKIN}"/>
+          <rect x="44" y="${legTop - 2}" width="32" height="15" rx="5" fill="${pants}"/>`;
+  } else {
+    g += `<rect x="46" y="${legTop}" width="12" height="34" rx="5" fill="${pants}"/><rect x="62" y="${legTop}" width="12" height="34" rx="5" fill="${pants}"/>`;
+  }
+  // 신발
+  if (o.wet || o.snow) {
+    const bc = o.snow ? '#8a5a3c' : '#ffc928';
+    g += `<rect x="43" y="124" width="16" height="17" rx="4" fill="${bc}"/><rect x="61" y="124" width="16" height="17" rx="4" fill="${bc}"/>
+          <rect x="43" y="124" width="16" height="4" rx="2" fill="#fff" opacity=".35"/><rect x="61" y="124" width="16" height="4" rx="2" fill="#fff" opacity=".35"/>`;
+  } else {
+    g += `<ellipse cx="51" cy="140" rx="8.5" ry="4.5" fill="#2e2e3a"/><ellipse cx="69" cy="140" rx="8.5" ry="4.5" fill="#2e2e3a"/>
+          <ellipse cx="49" cy="138.5" rx="3" ry="1.2" fill="#fff" opacity=".5"/><ellipse cx="67" cy="138.5" rx="3" ry="1.2" fill="#fff" opacity=".5"/>`;
+  }
+  // 왼팔
+  const armC = shortSleeve ? SKIN : top;
+  g += `<rect x="${torsoX - 9}" y="68" width="11" height="34" rx="5.5" fill="${armC}"/>`;
+  if (shortSleeve) g += `<rect x="${torsoX - 10}" y="67" width="13" height="12" rx="5" fill="${top}"/>`;
+  g += `<circle cx="${torsoX - 3.5}" cy="104" r="5.5" fill="${glove}"/>`;
+  // 몸통
+  g += `<rect x="${torsoX}" y="62" width="${torsoW}" height="${torsoH}" rx="${warm ? 16 : 12}" fill="${top}"/>`;
+  if (warm) for (let y = 76; y < 62 + torsoH - 6; y += 12) g += `<path d="M${torsoX + 3} ${y}q${torsoW / 2 - 3} 5 ${torsoW - 6} 0" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="1.6"/>`;
+  if (warm || T === 'coat') g += `<line x1="60" y1="66" x2="60" y2="${62 + torsoH - 4}" stroke="#000" stroke-opacity=".2" stroke-width="1.6"/>`;
+  if (T === 'coat') g += `<circle cx="64" cy="80" r="1.8" fill="#5a3a22"/><circle cx="64" cy="92" r="1.8" fill="#5a3a22"/><circle cx="64" cy="104" r="1.8" fill="#5a3a22"/>
+       <path d="M50 62l10 12 10-12" fill="none" stroke="#7a5030" stroke-width="2"/>`;
+  if (T === 'hood') g += `<path d="M54 64q6 10 12 0" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.6"/><rect x="51" y="88" width="18" height="10" rx="4" fill="#000" opacity=".12"/>`;
+  if (shortSleeve || T === 'long') g += `<circle cx="60" cy="82" r="5" fill="#fff" opacity=".35"/>`;
+  // 오른팔 (우산 들거나 손 흔들기)
+  if (umbrella) {
+    g += `<rect x="79" y="60" width="11" height="30" rx="5.5" fill="${armC}" transform="rotate(-38 84 68)"/>
+          <circle cx="98" cy="70" r="5.5" fill="${glove}"/>`;
+  } else {
+    g += `<g class="wave"><rect x="${torsoX + torsoW - 2}" y="68" width="11" height="34" rx="5.5" fill="${armC}"/>
+          ${shortSleeve ? `<rect x="${torsoX + torsoW - 3}" y="67" width="13" height="12" rx="5" fill="${top}"/>` : ''}
+          <circle cx="${torsoX + torsoW + 3.5}" cy="104" r="5.5" fill="${glove}"/></g>`;
+  }
+  // 머리
+  g += `<rect x="55" y="56" width="10" height="9" rx="3" fill="${SKIN}"/>
+        <circle cx="60" cy="40" r="22" fill="${HAIR}"/>
+        <ellipse cx="60" cy="45" rx="19" ry="18" fill="${SKIN}"/>
+        <path d="M41 40q8-14 22-12q-4 6-12 9q10-1 18-8q6 4 9 11q-2-17-18-18q-18 0-19 18z" fill="${HAIR}"/>
+        <ellipse class="eye" cx="52.5" cy="46" rx="2.2" ry="2.8" fill="#2a2a2a"/><ellipse class="eye" cx="67.5" cy="46" rx="2.2" ry="2.8" fill="#2a2a2a"/>
+        <circle cx="47" cy="52" r="3.2" fill="#ff8a8a" opacity=".45"/><circle cx="73" cy="52" r="3.2" fill="#ff8a8a" opacity=".45"/>`;
+  g += o.dust ? `<rect x="48.5" y="49" width="23" height="12" rx="5" fill="#f4f7fb"/><path d="M48.5 52l-6-3M71.5 52l6-3" stroke="#f4f7fb" stroke-width="1.2"/>
+                 <path d="M52 55h16" stroke="#c9d3df" stroke-width="1"/>`
+              : `<path d="M55.5 53.5q4.5 4 9 0" fill="none" stroke="#7a3b2e" stroke-width="1.8" stroke-linecap="round"/>`;
+  // 목도리
+  if (cold) {
+    const sc = T === 'coat' ? '#3f7fd6' : '#e84a5f';
+    g += `<rect x="46" y="58" width="28" height="9" rx="4.5" fill="${sc}"/>
+          <rect class="tail" x="62" y="63" width="8" height="21" rx="3" fill="${sc}"/>
+          <path d="M63 80h6M63 76h6" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/>`;
+  }
+  // 모자
+  if (warm || o.snow) {
+    g += `<path d="M38 37a22 21 0 0 1 44 0z" fill="#ff7b54"/><rect x="37" y="33" width="46" height="8" rx="4" fill="#ffd2a0"/>
+          <circle class="pom" cx="60" cy="14" r="5.5" fill="#fff"/>`;
+  } else if (sun) {
+    g += `<path d="M40 35a20 17 0 0 1 40 0z" fill="#ff5d6c"/><ellipse cx="70" cy="35" rx="15" ry="3.6" fill="#e0414f"/>
+          <rect x="47" y="42.5" width="11" height="7" rx="3" fill="#1d1d2b"/><rect x="62" y="42.5" width="11" height="7" rx="3" fill="#1d1d2b"/>
+          <path d="M58 45h4" stroke="#1d1d2b" stroke-width="1.6"/><path d="M49 44l3 0" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>`;
+  }
+  // 우산
+  let umb = '';
+  if (umbrella) {
+    umb = `<g class="umb"><path d="M98 70V10" stroke="#5a5a6a" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M98 70q0 5 -5 5" fill="none" stroke="#5a5a6a" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M62 16Q98 -16 134 16Q125 10 116 16Q107 10 98 16Q89 10 80 16Q71 10 62 16Z" fill="#45a6ff"/>
+      <path d="M98 -2Q89 4 80 16Q89 10 98 16Z" fill="#fff" opacity=".35"/><path d="M98 -2Q107 4 116 16Q107 10 98 16Z" fill="#fff" opacity=".15"/></g>`;
+  }
+  return `<svg class="kid${o.wind >= 8 ? ' windy' : ''}" viewBox="20 -10 120 158"><g class="all">${g}${umb}</g></svg>`;
+}
+function outfitHTML(o) {
+  const info = outfitInfo(o);
+  return `<div class="outfit glass-sm" data-msg="${info.msg}">${kidSVG(info, o)}
+    <div><h3>오늘 뭐 입지?</h3>
+      <div class="ofmsg">${info.msg}</div>
+      <div class="chips">${info.items.map(i => `<span>${i}</span>`).join('')}</div></div></div>`;
+}
+const isSnow = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
+document.addEventListener('click', e => {
+  const of = e.target.closest('.outfit');
+  if (!of) return;
+  of.classList.remove('jump'); void of.offsetWidth; of.classList.add('jump');
+  unlockSpeech();
+  speak(of.dataset.msg);
+});
+
 /* ---------- 하루 자세히 보기 ---------- */
 const ampm = h => (h < 6 ? '새벽 ' : h < 12 ? '오전 ' : h < 18 ? '오후 ' : '밤 ') + (h % 12 || 12) + '시';
 function dayChart(w, date, isToday) {
@@ -1654,6 +1806,10 @@ function openDay(k) {
       <div><div class="t">${Math.round(d.temperature_2m_max[k])}°<span> / ${Math.round(d.temperature_2m_min[k])}°</span></div><div class="ds">${desc}</div></div>
     </div>
     <div class="dsum glass-sm">${daySummary(w, date)}</div>
+    ${outfitHTML({ feel: d.apparent_temperature_max ? (d.apparent_temperature_max[k] + d.apparent_temperature_min[k]) / 2 : (d.temperature_2m_max[k] + d.temperature_2m_min[k]) / 2,
+      wet: (d.weather_code[k] >= 51 && !isSnow(d.weather_code[k])) || (d.precipitation_probability_max[k] ?? 0) >= 60,
+      snow: isSnow(d.weather_code[k]), uv: d.uv_index_max[k] ?? 0, wind: d.wind_speed_10m_max ? d.wind_speed_10m_max[k] : 0,
+      dust: false, range: d.temperature_2m_max[k] - d.temperature_2m_min[k] })}
     <div class="chart glass-sm"><h3>${ui('clock')}시간별 기온 · 비 올 확률</h3>${dayChart(w, date, k === 0)}</div>
     <div class="tiles">
       <div class="tile glass-sm"><h3>${ui('drop')}체감 온도</h3>
