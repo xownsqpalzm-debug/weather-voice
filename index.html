@@ -155,6 +155,11 @@
   @keyframes wave { 0%,100% { height: 18px; } 50% { height: 80px; } }
   #card.listening #wave { opacity: 1; }
   #card.listening #weather { opacity: .25; }
+  /* 듣는 중엔 마이크가 빨간 정지 버튼 */
+  #app.on-air #cardMic { background: #d64545; box-shadow: 0 0 0 6px rgba(214,69,69,.35); opacity: 1; pointer-events: auto; }
+  #app.on-air #headMic { color: #ff6b6b; }
+  #stopHint { position: absolute; left: 0; right: 0; bottom: 84px; text-align: center; font-size: 14px; opacity: 0; transition: opacity .3s; }
+  #card.listening #stopHint { opacity: .8; }
 
   /* 질문 말풍선 */
   #bubble {
@@ -267,6 +272,7 @@
   <div id="card">
     <div class="handle"></div>
     <div id="weather"><div class="loading">날씨 정보들<small>위치를 확인하는 중…</small></div></div>
+    <div id="stopHint">누르면 듣기를 멈춰요</div>
     <div id="wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
     <button id="cardMic" aria-label="음성으로 묻기">
       <svg viewBox="0 0 24 28" fill="currentColor"><rect x="7" y="1" width="10" height="16" rx="5"/><path d="M3.5 13a8.5 8.5 0 0 0 17 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="10.8" y="21" width="2.4" height="4"/></svg>
@@ -466,9 +472,14 @@ async function answer(text) {
 
 /* ---------- 마이크 ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let listening = false;
+let listening = false, rec = null;
+function stopListen() { // 듣기 끄기
+  if (rec) { try { rec.abort(); } catch {} }
+  rec = null;
+  stopListenUI();
+}
 function startListen() {
-  if (listening) return;
+  if (listening) return stopListen();
   if (state === 'answer') closeResult();
   setState('full');
   if (!SR) { // 음성 인식이 안 되면 글자로 묻기
@@ -476,22 +487,23 @@ function startListen() {
     $('#typeInput').focus();
     return;
   }
-  const rec = new SR();
+  rec = new SR();
   rec.lang = 'ko-KR';
   rec.interimResults = false;
   rec.maxAlternatives = 1;
   listening = true;
   card.classList.add('listening');
+  app.classList.add('on-air');
   rec.onresult = e => {
     const text = e.results[0][0].transcript;
     stopListenUI();
     answer(text);
   };
-  rec.onerror = () => { stopListenUI(); $('#typeBox').classList.add('show'); };
+  rec.onerror = e => { const wasAborted = e.error === 'aborted'; stopListenUI(); if (!wasAborted) $('#typeBox').classList.add('show'); };
   rec.onend = () => stopListenUI();
   rec.start();
 }
-function stopListenUI() { listening = false; card.classList.remove('listening'); }
+function stopListenUI() { listening = false; card.classList.remove('listening'); app.classList.remove('on-air'); }
 $('#cardMic').addEventListener('click', e => { e.stopPropagation(); startListen(); });
 $('#headMic').addEventListener('click', e => { e.stopPropagation(); startListen(); });
 $('#typeBox').addEventListener('submit', e => {
@@ -515,6 +527,7 @@ $('#result').addEventListener('click', closeResult);
 let startY = null, startTop = 0, moved = false;
 card.addEventListener('pointerdown', e => {
   if (e.target.closest('button')) return;
+  if (listening) { stopListen(); return; }
   startY = e.clientY;
   startTop = card.offsetTop;
   moved = false;
