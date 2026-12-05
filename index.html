@@ -3,261 +3,310 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0b1020">
 <title>날씨</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --card: #d3f1f7;
-    --card-dark: #a9c4ca;
-    --ink: #1b1b1b;
-    --box: #d9d9d9;
-    --ease: cubic-bezier(.22,.9,.3,1);
-  }
+  :root { --ease: cubic-bezier(.22,.9,.3,1); }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; background: #000; overflow: hidden; }
+  html, body { height: 100%; background: #0b1020; overflow: hidden; }
   body {
     color: #fff;
     font-family: 'Gowun Dodum', sans-serif;
-    user-select: none;
-    -webkit-user-select: none;
+    user-select: none; -webkit-user-select: none;
     touch-action: none;
   }
-  #app {
-    position: relative;
-    width: 100%;
-    max-width: 480px;
-    height: 100%;
-    margin: 0 auto;
-    overflow: hidden;
+
+  /* ---------- 날씨에 따라 바뀌는 배경 ---------- */
+  #bg { position: fixed; inset: 0; overflow: hidden; transition: background 1.2s; background: #0b1020; }
+  #bg .blob {
+    position: absolute; border-radius: 50%;
+    filter: blur(60px); opacity: .85;
+    transition: background 1.2s;
+    animation: drift 18s ease-in-out infinite alternate;
   }
+  #bg .b1 { width: 70vmax; height: 70vmax; left: -25vmax; top: -20vmax; }
+  #bg .b2 { width: 60vmax; height: 60vmax; right: -25vmax; top: 25vh; animation-duration: 22s; animation-delay: -6s; }
+  #bg .b3 { width: 55vmax; height: 55vmax; left: -10vmax; bottom: -30vmax; animation-duration: 26s; animation-delay: -12s; }
+  @keyframes drift {
+    0% { transform: translate(0,0) scale(1); }
+    50% { transform: translate(6vmax,4vmax) scale(1.12); }
+    100% { transform: translate(-4vmax,8vmax) scale(.95); }
+  }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+
+  /* 맑은 낮 */
+  #bg.sun { background: linear-gradient(180deg,#2f7bf5 0%,#58a6ff 55%,#9fd3ff 100%); }
+  #bg.sun .b1 { background: #ffd36e; } #bg.sun .b2 { background: #4fc3ff; } #bg.sun .b3 { background: #6f7dff; }
+  /* 맑은 밤 */
+  #bg.night { background: linear-gradient(180deg,#05071a 0%,#121a45 60%,#26306b 100%); }
+  #bg.night .b1 { background: #3b2a8a; } #bg.night .b2 { background: #1d4e89; } #bg.night .b3 { background: #5b2c83; }
+  /* 흐림 */
+  #bg.cloud { background: linear-gradient(180deg,#56657d 0%,#7d8ba1 60%,#a7b2c2 100%); }
+  #bg.cloud .b1 { background: #9aa8bd; } #bg.cloud .b2 { background: #5f6e88; } #bg.cloud .b3 { background: #c2cad6; }
+  #bg.cloud.dark { background: linear-gradient(180deg,#161b26 0%,#2a3242 60%,#3b4558 100%); }
+  #bg.cloud.dark .b1 { background: #3d475c; } #bg.cloud.dark .b2 { background: #262e3e; } #bg.cloud.dark .b3 { background: #4b5670; }
+  /* 비 */
+  #bg.rain { background: linear-gradient(180deg,#1e2a3d 0%,#33475f 60%,#4c6480 100%); }
+  #bg.rain .b1 { background: #2d5a8a; } #bg.rain .b2 { background: #3e4f6b; } #bg.rain .b3 { background: #1f6f8b; }
+  /* 눈 */
+  #bg.snow { background: linear-gradient(180deg,#7d93b2 0%,#a9bcd6 60%,#dfe8f4 100%); }
+  #bg.snow .b1 { background: #c9d8f0; } #bg.snow .b2 { background: #8fa7cc; } #bg.snow .b3 { background: #ffffff; }
+  /* 천둥 */
+  #bg.storm { background: linear-gradient(180deg,#120d24 0%,#2a1f4a 60%,#41336b 100%); }
+  #bg.storm .b1 { background: #5a3d99; } #bg.storm .b2 { background: #23345e; } #bg.storm .b3 { background: #7b4fb0; }
+  /* 안개 */
+  #bg.fog { background: linear-gradient(180deg,#6f7880 0%,#9aa3aa 60%,#c3c9cd 100%); }
+  #bg.fog .b1 { background: #d5dade; } #bg.fog .b2 { background: #8d969d; } #bg.fog .b3 { background: #e6e9eb; }
+
+  /* ---------- 리퀴드 글래스 ---------- */
+  .glass {
+    position: relative;
+    background:
+      linear-gradient(135deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.08) 45%, rgba(255,255,255,.14) 100%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%) brightness(1.05);
+    backdrop-filter: blur(22px) saturate(180%) brightness(1.05);
+    border: 1px solid rgba(255,255,255,.28);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255,255,255,.65),
+      inset 0 -1px 0 rgba(255,255,255,.18),
+      inset 1px 0 0 rgba(255,255,255,.18),
+      0 18px 50px rgba(0,0,0,.28);
+  }
+  /* 유리 위쪽 반짝임 */
+  .glass::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background:
+      radial-gradient(120% 60% at 15% 0%, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 45%),
+      radial-gradient(80% 40% at 100% 100%, rgba(255,255,255,.12) 0%, rgba(255,255,255,0) 60%);
+    mix-blend-mode: screen;
+  }
+  /* 테두리 빛 */
+  .glass::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    padding: 1px;
+    background: linear-gradient(160deg, rgba(255,255,255,.9), rgba(255,255,255,.05) 35%, rgba(255,255,255,0) 60%, rgba(255,255,255,.45));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  .glass-sm {
+    position: relative;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.18);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+    border-radius: 18px;
+  }
+
+  #app { position: relative; width: 100%; max-width: 480px; height: 100%; margin: 0 auto; overflow: hidden; }
 
   /* ---------- 인사 글자 ---------- */
   #header {
-    position: absolute;
-    left: 0; right: 0;
-    top: 42%;
+    position: absolute; left: 0; right: 0; top: 42%;
     text-align: center;
-    transition: top .8s var(--ease), opacity .6s, transform .8s var(--ease);
+    transition: top .8s var(--ease), opacity .6s;
     z-index: 3;
+    text-shadow: 0 2px 18px rgba(0,0,0,.25);
   }
   #title {
-    font-family: 'Do Hyeon', sans-serif;
-    font-size: 44px;
-    letter-spacing: 1px;
-    display: inline-flex;
-    align-items: center;
-    gap: 14px;
+    font-family: 'Do Hyeon', sans-serif; font-size: 44px; letter-spacing: 1px;
+    display: inline-flex; align-items: center; gap: 14px;
   }
-  #subtitle {
-    font-size: 15px;
-    margin-top: 6px;
-    opacity: 0;
-    transition: opacity .8s;
-  }
+  #subtitle { font-size: 15px; margin-top: 6px; opacity: 0; transition: opacity .8s; }
   #headMic {
-    width: 0; opacity: 0;
-    overflow: hidden;
-    transition: width .5s var(--ease), opacity .5s;
+    width: 0; height: 52px; opacity: 0; overflow: hidden;
+    transition: width .5s var(--ease), opacity .5s, color .3s;
     background: none; border: none; color: #fff; cursor: pointer;
-    display: inline-flex;
+    display: inline-flex; align-items: center;
   }
-  #headMic svg { width: 40px; height: 48px; }
+  #headMic svg { width: 36px; height: 44px; filter: drop-shadow(0 2px 8px rgba(0,0,0,.3)); }
 
   /* ---------- 날씨 카드 ---------- */
   #card {
-    position: absolute;
-    left: 6%; right: 6%;
-    height: 66%;
-    top: 108%;
-    background: var(--card);
-    color: var(--ink);
-    border-radius: 34px;
-    transition: top .7s var(--ease), background .5s, opacity .5s;
+    position: absolute; left: 5%; right: 5%;
+    height: 68%; top: 108%;
+    border-radius: 36px;
+    transition: top .7s var(--ease), height .7s var(--ease), opacity .5s;
     z-index: 2;
     overflow: hidden;
   }
   #card.dragging { transition: none; }
-  #card .handle {
-    width: 70px; height: 5px; border-radius: 3px;
-    background: #111;
-    margin: 14px auto 0;
+  #grab { position: relative; height: 34px; cursor: grab; z-index: 3; }
+  #grab .handle {
+    width: 64px; height: 5px; border-radius: 3px;
+    background: rgba(255,255,255,.75);
+    position: absolute; left: 50%; top: 13px; transform: translateX(-50%);
+    box-shadow: 0 1px 4px rgba(0,0,0,.2);
   }
   #weather {
-    padding: 18px 24px 80px;
-    height: calc(100% - 19px);
-    display: flex; flex-direction: column;
+    position: relative; z-index: 2;
+    height: calc(100% - 34px);
+    overflow-y: auto; overflow-x: hidden;
+    padding: 0 18px 90px;
+    touch-action: pan-y;
     transition: opacity .4s;
+    scrollbar-width: none;
+    -webkit-mask: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 30px), transparent 100%);
+            mask: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 30px), transparent 100%);
   }
-  .place { font-size: 17px; text-align: center; opacity: .75; }
-  .now {
-    display: flex; align-items: center; justify-content: center;
-    gap: 12px; margin-top: 10px;
-  }
-  .now .icon { font-size: 64px; line-height: 1; }
-  .now .temp { font-family: 'Do Hyeon', sans-serif; font-size: 72px; line-height: 1; }
-  .desc { text-align: center; font-family: 'Do Hyeon', sans-serif; font-size: 28px; margin-top: 6px; }
-  .hilo { text-align: center; font-size: 16px; margin-top: 4px; opacity: .8; }
-  .grid {
-    display: grid; grid-template-columns: repeat(3, 1fr);
-    gap: 8px; margin-top: 18px;
-  }
-  .grid div {
-    background: rgba(255,255,255,.55);
-    border-radius: 14px;
-    padding: 10px 4px;
-    text-align: center; font-size: 13px;
-  }
-  .grid b { display: block; font-family: 'Do Hyeon', sans-serif; font-size: 20px; font-weight: normal; margin-top: 2px; }
-  .hours {
-    display: flex; justify-content: space-between;
-    margin-top: auto; padding-top: 14px;
-    border-top: 1px solid rgba(0,0,0,.12);
-  }
-  .hours div { text-align: center; font-size: 13px; }
-  .hours .hi { font-size: 22px; margin: 4px 0; }
-  .loading { margin: auto; font-family: 'Do Hyeon', sans-serif; font-size: 30px; text-align: center; }
-  .loading small { display: block; font-family: 'Gowun Dodum'; font-size: 14px; margin-top: 8px; opacity: .7; }
+  #weather::-webkit-scrollbar { display: none; }
+  .place { font-size: 16px; text-align: center; opacity: .9; padding-top: 4px; }
+  .now { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; }
+  .now .icon { font-size: 60px; line-height: 1; filter: drop-shadow(0 4px 12px rgba(0,0,0,.25)); }
+  .now .temp { font-family: 'Do Hyeon', sans-serif; font-size: 88px; line-height: 1; font-weight: normal; letter-spacing: -2px; }
+  .desc { text-align: center; font-family: 'Do Hyeon', sans-serif; font-size: 26px; }
+  .hilo { text-align: center; font-size: 15px; margin-top: 2px; opacity: .9; }
+  .summary { font-size: 14px; line-height: 1.5; padding: 12px 14px; margin-top: 14px; }
+
+  .sec { margin-top: 12px; padding: 12px 14px; }
+  .sec h3 { font-family: 'Gowun Dodum'; font-weight: normal; font-size: 12px; opacity: .75; letter-spacing: .5px; margin-bottom: 8px; }
+
+  .hours { display: flex; gap: 4px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; padding-bottom: 2px; }
+  .hours::-webkit-scrollbar { display: none; }
+  .hours > div { flex: 0 0 52px; text-align: center; font-size: 13px; padding: 4px 0; border-radius: 14px; }
+  .hours > div.cur { background: rgba(255,255,255,.18); }
+  .hours .hi { font-size: 22px; margin: 4px 0 2px; }
+  .hours .pp { font-size: 11px; color: #9fe3ff; height: 14px; }
+  .hours .tt { font-family: 'Do Hyeon'; font-size: 17px; }
+
+  .days > div { display: grid; grid-template-columns: 42px 30px 38px 34px 1fr 34px; align-items: center; gap: 4px; padding: 6px 0; font-size: 14px; }
+  .days > div + div { border-top: 1px solid rgba(255,255,255,.12); }
+  .days .di { font-size: 20px; text-align: center; }
+  .days .dp { font-size: 11px; color: #9fe3ff; }
+  .days .lo { text-align: right; opacity: .7; font-family: 'Do Hyeon'; font-size: 16px; }
+  .days .hi2 { font-family: 'Do Hyeon'; font-size: 16px; }
+  .bar { position: relative; height: 5px; border-radius: 3px; background: rgba(0,0,0,.18); }
+  .bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg,#7fd3ff,#ffe07a,#ff9b5e); }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .tile { padding: 12px 14px; min-height: 104px; }
+  .tile h3 { font-weight: normal; font-size: 12px; opacity: .75; margin-bottom: 4px; }
+  .tile .big { font-family: 'Do Hyeon'; font-size: 28px; line-height: 1.1; }
+  .tile .small { font-size: 12px; opacity: .85; margin-top: 4px; line-height: 1.4; }
+  .meter { position: relative; height: 5px; border-radius: 3px; margin-top: 8px;
+    background: linear-gradient(90deg,#5ee07a,#ffe05a,#ff9b40,#ff5a5a,#b56cff); }
+  .meter b { position: absolute; top: -3px; width: 11px; height: 11px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.25); transform: translateX(-50%); }
+  .arrow { display: inline-block; font-size: 22px; transition: transform .6s; }
+  .sunarc { width: 100%; height: 38px; margin-top: 4px; }
+
+  .loading { margin: 30% auto 0; font-family: 'Do Hyeon', sans-serif; font-size: 30px; text-align: center; }
+  .loading small { display: block; font-family: 'Gowun Dodum'; font-size: 14px; margin-top: 8px; opacity: .8; }
 
   /* 카드 속 작은 마이크 */
   #cardMic {
-    position: absolute;
-    right: 16px; bottom: 16px;
-    width: 50px; height: 50px; border-radius: 50%;
-    border: none; cursor: pointer;
-    background: radial-gradient(circle at 50% 40%, #8e9cf0, #4a55b8);
-    box-shadow: 0 0 0 4px rgba(120,130,230,.35);
+    position: absolute; right: 16px; bottom: 16px;
+    width: 54px; height: 54px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.4); cursor: pointer;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), rgba(140,150,255,.55) 45%, rgba(70,80,200,.75));
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 6px 20px rgba(40,50,160,.45);
     color: #fff;
     display: flex; align-items: center; justify-content: center;
-    transition: opacity .4s;
+    transition: opacity .4s, background .3s;
     z-index: 4;
   }
   #cardMic svg { width: 22px; height: 26px; }
 
   /* 듣는 중 파형 */
   #wave {
-    position: absolute; left: 0; right: 0; top: 38%;
+    position: absolute; left: 0; right: 0; top: 36%;
     display: flex; justify-content: center; align-items: center; gap: 7px;
-    height: 90px;
-    opacity: 0; pointer-events: none;
-    transition: opacity .3s;
+    height: 90px; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 3;
   }
-  #wave span {
-    width: 7px; border-radius: 4px; background: #555;
-    height: 20px;
-    animation: wave 0.9s ease-in-out infinite;
-  }
+  #wave span { width: 7px; border-radius: 4px; background: rgba(255,255,255,.9); height: 20px; animation: wave .9s ease-in-out infinite; box-shadow: 0 0 10px rgba(255,255,255,.5); }
   #wave span:nth-child(2n) { animation-delay: .15s; }
   #wave span:nth-child(3n) { animation-delay: .3s; }
   #wave span:nth-child(5n) { animation-delay: .45s; }
   @keyframes wave { 0%,100% { height: 18px; } 50% { height: 80px; } }
-  #card.listening #wave { opacity: 1; }
-  #card.listening #weather { opacity: .25; }
+  #stopHint { position: absolute; left: 0; right: 0; top: calc(36% + 110px); text-align: center; font-size: 14px; opacity: 0; transition: opacity .3s; z-index: 3; }
+  #card.listening #wave, #card.listening #stopHint { opacity: 1; }
+  #card.listening #weather { opacity: .15; }
   /* 듣는 중엔 마이크가 빨간 정지 버튼 */
-  #app.on-air #cardMic { background: #d64545; box-shadow: 0 0 0 6px rgba(214,69,69,.35); opacity: 1; pointer-events: auto; }
-  #app.on-air #headMic { color: #ff6b6b; }
-  #stopHint { position: absolute; left: 0; right: 0; bottom: 84px; text-align: center; font-size: 14px; opacity: 0; transition: opacity .3s; }
-  #card.listening #stopHint { opacity: .8; }
+  #app.on-air #headMic { color: #ff7b7b; }
+  #app.on-air #cardMic { background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.5), rgba(255,110,110,.7) 45%, rgba(200,40,40,.85)); }
 
   /* 질문 말풍선 */
   #bubble {
-    position: absolute; left: 50%;
-    bottom: 13%;
+    position: absolute; left: 50%; bottom: 13%;
     transform: translate(-50%, 30px);
-    background: var(--card);
-    color: var(--ink);
-    padding: 12px 26px;
-    border-radius: 22px;
-    font-size: 15px;
-    white-space: nowrap;
-    opacity: 0;
-    transition: opacity .5s, transform .5s var(--ease);
+    padding: 12px 26px; border-radius: 24px;
+    font-size: 15px; white-space: nowrap;
+    opacity: 0; transition: opacity .5s, transform .5s var(--ease);
     z-index: 3;
   }
   #bubble.show { opacity: 1; transform: translate(-50%, 0); }
 
   /* 입력창 (음성 인식 안 될 때) */
-  #typeBox {
-    position: absolute; left: 6%; right: 6%; bottom: 13%;
-    display: none; gap: 8px; z-index: 5;
-  }
+  #typeBox { position: absolute; left: 5%; right: 5%; bottom: 13%; display: none; gap: 8px; z-index: 5; }
   #typeBox.show { display: flex; }
   #typeBox input {
-    flex: 1; border: none; border-radius: 22px; padding: 12px 18px;
-    font-family: 'Gowun Dodum'; font-size: 16px; background: var(--card); color: var(--ink);
+    flex: 1; border-radius: 24px; padding: 13px 18px;
+    font-family: 'Gowun Dodum'; font-size: 16px; color: #fff;
     outline: none; user-select: text; -webkit-user-select: text;
   }
-  #typeBox button {
-    border: none; border-radius: 22px; padding: 0 18px;
-    background: #4a55b8; color: #fff; font-family: 'Do Hyeon'; font-size: 17px;
-  }
+  #typeBox input::placeholder { color: rgba(255,255,255,.7); }
+  #typeBox button { border-radius: 24px; padding: 0 18px; color: #fff; font-family: 'Do Hyeon'; font-size: 17px; cursor: pointer; }
 
   /* 검색 결과 카드 */
   #result {
-    position: absolute; left: 4%; right: 4%;
-    top: 2%;
-    background: var(--card);
-    color: var(--ink);
-    border-radius: 30px;
-    padding: 18px 18px 20px;
-    transform: translateY(-120%);
-    transition: transform .8s var(--ease), opacity .5s;
+    position: absolute; left: 4%; right: 4%; top: 2.5%;
+    border-radius: 32px;
+    padding: 18px 16px 18px;
+    transform: translateY(-130%);
+    transition: transform .8s var(--ease);
     z-index: 4;
   }
   #result.show { transform: translateY(0); }
-  #result h2 {
-    font-family: 'Do Hyeon', sans-serif; font-weight: normal;
-    font-size: 26px; text-align: center; margin-bottom: 12px;
-  }
-  #result .box {
-    background: var(--box);
-    border: 2px solid #222;
-    border-radius: 14px;
-    padding: 12px 14px 14px;
-  }
-  #result .box .cap { font-size: 13px; }
-  #result .box .rnow { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; }
-  #result .box .rnow .icon { font-size: 44px; }
-  #result .box .rnow .temp { font-family: 'Do Hyeon'; font-size: 52px; }
-  #result .box .rdesc { text-align: center; font-family: 'Do Hyeon'; font-size: 22px; }
-  #result .box .rhilo { text-align: center; font-size: 14px; opacity: .8; margin-top: 2px; }
-  #result .box .rgrid { display: flex; justify-content: space-around; margin-top: 10px; font-size: 13px; text-align: center; }
-  #result .box .rgrid b { display: block; font-family: 'Do Hyeon'; font-size: 18px; font-weight: normal; }
+  #result h2 { position: relative; font-family: 'Do Hyeon', sans-serif; font-weight: normal; font-size: 24px; text-align: center; margin-bottom: 12px; }
+  #result .box { padding: 12px 14px 14px; }
+  #result .cap { font-size: 13px; opacity: .85; display: flex; justify-content: space-between; }
+  #result .rnow { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; }
+  #result .rnow .icon { font-size: 46px; }
+  #result .rnow .temp { font-family: 'Do Hyeon'; font-size: 60px; line-height: 1; }
+  #result .rdesc { text-align: center; font-family: 'Do Hyeon'; font-size: 22px; }
+  #result .rhilo { text-align: center; font-size: 13px; opacity: .9; margin-top: 2px; }
+  #result .rgrid { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; margin-top: 12px; font-size: 11px; text-align: center; }
+  #result .rgrid > div { padding: 7px 2px; border-radius: 12px; background: rgba(255,255,255,.12); }
+  #result .rgrid b { display: block; font-family: 'Do Hyeon'; font-size: 17px; font-weight: normal; margin-top: 2px; }
+  #result .rdays { display: flex; justify-content: space-around; margin-top: 12px; font-size: 12px; text-align: center; }
+  #result .rdays .i { font-size: 20px; margin: 2px 0; }
+  #result .rdays .t { font-family: 'Do Hyeon'; font-size: 14px; }
+  #result .tip { text-align: center; font-size: 11px; opacity: .65; margin-top: 10px; }
 
   /* ---------- 상태별 배치 ---------- */
-  /* 카드 열림 */
   #app.open #header { top: 4%; }
   #app.open #subtitle { opacity: 1; }
-  #app.open #card { top: 20%; }
-  /* 카드 닫힘 (아래로 쓸어내림) */
+  #app.open #card { top: 19%; }
   #app.closed #header { top: 40%; }
   #app.closed #subtitle { opacity: 1; }
-  #app.closed #card { top: 95%; }
-  #app.closed #card .handle { margin-top: 10px; }
-  /* 크게 열림 (위로 쓸어올림) → 머리말 옆 큰 마이크 */
+  #app.closed #card { top: 94%; }
   #app.full #header { top: 3%; }
   #app.full #subtitle { opacity: 0; }
   #app.full #headMic { width: 46px; opacity: 1; }
-  #app.full #card { top: 14%; height: 72%; }
+  #app.full #card { top: 12.5%; height: 84%; }
   #app.full #cardMic { opacity: 0; pointer-events: none; }
-  /* 질문 중 */
   #app.ask #header { top: 4%; }
   #app.ask #subtitle { opacity: 1; }
   #app.ask #headMic { width: 46px; opacity: 1; }
-  #app.ask #card { top: 95%; }
+  #app.ask #card { top: 94%; }
   #app.ask #cardMic { opacity: 0; }
-  /* 결과 */
-  #app.answer #header { top: 66%; }
+  #app.answer #header { top: 72%; }
   #app.answer #subtitle { opacity: 1; }
-  #app.answer #card { top: 95%; }
+  #app.answer #card { top: 94%; }
   #app.answer #cardMic { opacity: 0; }
 
-  #app.fade { opacity: 0; transition: opacity .6s; }
+  @media (prefers-reduced-motion: reduce) { #bg .blob { animation: none; } }
 </style>
 </head>
 <body>
+<div id="bg" class="night">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <canvas id="fx"></canvas>
+  <div id="flash"></div>
+</div>
+
 <div id="app">
   <div id="header">
     <div id="title">
@@ -269,32 +318,34 @@
     <div id="subtitle">날씨를 불러오는 중이에요</div>
   </div>
 
-  <div id="card">
-    <div class="handle"></div>
+  <div id="card" class="glass">
+    <div id="grab"><div class="handle"></div></div>
     <div id="weather"><div class="loading">날씨 정보들<small>위치를 확인하는 중…</small></div></div>
-    <div id="stopHint">누르면 듣기를 멈춰요</div>
     <div id="wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div id="stopHint">누르면 듣기를 멈춰요</div>
     <button id="cardMic" aria-label="음성으로 묻기">
       <svg viewBox="0 0 24 28" fill="currentColor"><rect x="7" y="1" width="10" height="16" rx="5"/><path d="M3.5 13a8.5 8.5 0 0 0 17 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="10.8" y="21" width="2.4" height="4"/></svg>
     </button>
   </div>
 
-  <div id="bubble"></div>
+  <div id="bubble" class="glass"></div>
 
   <form id="typeBox">
-    <input id="typeInput" placeholder="예) 오늘 일본 날씨는 어때?" autocomplete="off">
-    <button type="submit">묻기</button>
+    <input id="typeInput" class="glass" placeholder="예) 오늘 일본 날씨는 어때?" autocomplete="off">
+    <button type="submit" class="glass">묻기</button>
   </form>
 
-  <div id="result">
+  <div id="result" class="glass">
     <h2>웹에서 찾은 결과입니다</h2>
-    <div class="box" id="resultBox"></div>
+    <div class="box glass-sm" id="resultBox"></div>
+    <div class="tip">누르면 닫혀요</div>
   </div>
 </div>
 
 <script>
 const $ = s => document.querySelector(s);
 const app = $('#app'), card = $('#card');
+const wait = ms => new Promise(r => setTimeout(r, ms));
 let state = 'intro';
 function setState(s) {
   app.classList.remove('intro','open','closed','full','ask','answer');
@@ -304,7 +355,7 @@ function setState(s) {
 
 /* ---------- 날씨 코드 → 글/그림 ---------- */
 const WMO = {
-  0:['맑음','☀️'],1:['대체로 맑음','🌤️'],2:['구름 조금','⛅'],3:['흐림','☁️'],
+  0:['맑음','☀️','🌙'],1:['대체로 맑음','🌤️','🌙'],2:['구름 조금','⛅','☁️'],3:['흐림','☁️','☁️'],
   45:['안개','🌫️'],48:['짙은 안개','🌫️'],
   51:['약한 이슬비','🌦️'],53:['이슬비','🌦️'],55:['강한 이슬비','🌧️'],
   56:['어는 이슬비','🌧️'],57:['어는 이슬비','🌧️'],
@@ -316,6 +367,7 @@ const WMO = {
   95:['뇌우','⛈️'],96:['우박 뇌우','⛈️'],99:['강한 우박 뇌우','⛈️']
 };
 const wmo = c => WMO[c] || ['알 수 없음','🌡️'];
+const icon = (c, day = 1) => { const w = wmo(c); return !day && w[2] ? w[2] : w[1]; };
 function sentence(code) {
   if (code <= 1) return '오늘은 맑겠습니다';
   if (code <= 3) return code === 3 ? '오늘은 흐리겠습니다' : '오늘은 구름이 조금 있겠습니다';
@@ -324,17 +376,37 @@ function sentence(code) {
   if (code <= 86) return '오늘은 눈이 오겠습니다';
   return '오늘은 천둥번개가 치겠습니다';
 }
+function themeOf(code, day) {
+  if (code >= 95) return 'storm';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 51) return 'rain';
+  if (code >= 45) return 'fog';
+  if (code === 3) return day ? 'cloud' : 'cloud dark';
+  return day ? 'sun' : 'night';
+}
+const WIND = ['북','북동','동','남동','남','남서','서','북서'];
+const windName = d => WIND[Math.round(d / 45) % 8] + '풍';
+const uvGrade = u => u < 3 ? '낮음' : u < 6 ? '보통' : u < 8 ? '높음' : u < 11 ? '매우 높음' : '위험';
+const pm10Grade = v => v <= 30 ? '좋음' : v <= 80 ? '보통' : v <= 150 ? '나쁨' : '매우 나쁨';
+const pm25Grade = v => v <= 15 ? '좋음' : v <= 35 ? '보통' : v <= 75 ? '나쁨' : '매우 나쁨';
+const hm = t => t.slice(11, 16);
+const DAY = ['일','월','화','수','목','금','토'];
 
+/* ---------- 데이터 가져오기 ---------- */
 async function getWeather(lat, lon) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m` +
-    `&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
-    `&timezone=auto&forecast_days=2&wind_speed_unit=ms`;
+    `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,precipitation,pressure_msl,visibility` +
+    `&hourly=temperature_2m,weather_code,precipitation_probability,is_day` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,precipitation_sum` +
+    `&timezone=auto&forecast_days=7&wind_speed_unit=ms`;
+  const air = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm10,pm2_5&timezone=auto`)
+    .then(r => r.json()).then(j => j.current).catch(() => null);
   const r = await fetch(url);
   if (!r.ok) throw new Error('날씨 서버 오류');
-  return r.json();
+  const w = await r.json();
+  w.air = await air;
+  return w;
 }
-
 async function placeName(lat, lon) {
   try {
     const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ko`);
@@ -343,55 +415,207 @@ async function placeName(lat, lon) {
   } catch { return '현재 위치'; }
 }
 
-function renderMain(w, place) {
-  const c = w.current, d = w.daily;
-  const [desc, icon] = wmo(c.weather_code);
-  // 지금부터 5시간
-  const now = new Date(c.time).getTime();
-  let start = w.hourly.time.findIndex(t => new Date(t).getTime() >= now);
-  if (start < 0) start = 0;
-  let hours = '';
-  for (let i = start + 1; i <= start + 5 && i < w.hourly.time.length; i++) {
-    const h = new Date(w.hourly.time[i]).getHours();
-    hours += `<div>${h}시<div class="hi">${wmo(w.hourly.weather_code[i])[1]}</div>${Math.round(w.hourly.temperature_2m[i])}°</div>`;
+/* ---------- 메인 카드 ---------- */
+function hourIndex(w) {
+  const now = new Date(w.current.time).getTime();
+  let i = w.hourly.time.findIndex(t => new Date(t).getTime() > now) - 1;
+  return Math.max(0, i);
+}
+function summaryText(w) {
+  const c = w.current, d = w.daily, h = w.hourly, i0 = hourIndex(w);
+  const parts = [];
+  // 앞으로 12시간 안에 비/눈 시작·그침
+  const wet = k => h.weather_code[k] >= 51;
+  const nowWet = c.weather_code >= 51;
+  for (let k = i0 + 1; k < i0 + 13 && k < h.time.length; k++) {
+    if (wet(k) !== nowWet) {
+      const dt = new Date(h.time[k]), hr = dt.getHours();
+      const when = (dt.getDate() !== new Date(c.time).getDate() ? '내일 ' : '') +
+        (hr < 6 ? '새벽 ' : hr < 12 ? '오전 ' : hr < 18 ? '오후 ' : '밤 ') + (hr % 12 || 12);
+      const hh = when;
+      parts.push(nowWet ? `${hh}시쯤 그칠 것 같아요.` : `${hh}시쯤 ${h.weather_code[k] >= 71 && h.weather_code[k] <= 86 ? '눈' : '비'}가 올 수 있어요.`);
+      break;
+    }
   }
+  if (nowWet && !parts.length) parts.push('당분간 계속 내릴 것 같아요.');
+  const diff = d.temperature_2m_max[1] - d.temperature_2m_max[0];
+  if (Math.abs(diff) >= 3) parts.push(`내일은 오늘보다 ${Math.abs(Math.round(diff))}° ${diff > 0 ? '따뜻해요' : '추워요'}.`);
+  if (c.apparent_temperature <= 0) parts.push('체감 온도가 영하예요. 따뜻하게 입으세요.');
+  if (d.uv_index_max[0] >= 6) parts.push('자외선이 강해요. 선크림을 바르세요.');
+  if (w.air && w.air.pm2_5 > 35) parts.push('초미세먼지가 나빠요. 마스크를 챙기세요.');
+  if (!parts.length) parts.push('특별한 변화 없이 평소 같은 날씨예요.');
+  return parts.join(' ');
+}
+function sunTile(d) {
+  const now = Date.now();
+  const rise = new Date(d.sunrise[0]).getTime(), set = new Date(d.sunset[0]).getTime();
+  const p = Math.min(1, Math.max(0, (now - rise) / (set - rise)));
+  const x = 6 + p * 108, y = 34 - Math.sin(p * Math.PI) * 28;
+  const up = now >= rise && now <= set;
+  const next = now < rise ? ['일출', d.sunrise[0]] : now < set ? ['일몰', d.sunset[0]] : ['일출', d.sunrise[1]];
+  return `<div class="tile glass-sm"><h3>🌅 ${next[0]}</h3>
+    <div class="big">${hm(next[1])}</div>
+    <svg class="sunarc" viewBox="0 0 120 38"><path d="M6 34 Q60 -22 114 34" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <line x1="0" y1="34" x2="120" y2="34" stroke="rgba(255,255,255,.3)"/>
+      ${up ? `<circle cx="${x}" cy="${y}" r="5" fill="#ffe27a"/>` : ''}</svg>
+    <div class="small">일출 ${hm(d.sunrise[0])} · 일몰 ${hm(d.sunset[0])}</div></div>`;
+}
+function renderMain(w, place) {
+  const c = w.current, d = w.daily, h = w.hourly;
+  const [desc] = wmo(c.weather_code);
+  const i0 = hourIndex(w);
+
+  let hours = '';
+  for (let k = i0; k < i0 + 24 && k < h.time.length; k++) {
+    const hr = new Date(h.time[k]).getHours();
+    const pp = h.precipitation_probability[k];
+    hours += `<div class="${k === i0 ? 'cur' : ''}">${k === i0 ? '지금' : hr + '시'}
+      <div class="hi">${icon(h.weather_code[k], h.is_day[k])}</div>
+      <div class="pp">${pp >= 20 ? pp + '%' : ''}</div>
+      <div class="tt">${Math.round(h.temperature_2m[k])}°</div></div>`;
+  }
+
+  const lo = Math.min(...d.temperature_2m_min), hi = Math.max(...d.temperature_2m_max), span = Math.max(1, hi - lo);
+  let days = '';
+  d.time.forEach((t, k) => {
+    const dt = new Date(t + 'T00:00');
+    const a = (d.temperature_2m_min[k] - lo) / span * 100, b = (d.temperature_2m_max[k] - lo) / span * 100;
+    const pp = d.precipitation_probability_max[k];
+    days += `<div><span>${k === 0 ? '오늘' : DAY[dt.getDay()]}</span>
+      <span class="di">${icon(d.weather_code[k])}</span>
+      <span class="dp">${pp >= 20 ? pp + '%' : ''}</span>
+      <span class="lo">${Math.round(d.temperature_2m_min[k])}°</span>
+      <span class="bar"><i style="left:${a}%;width:${Math.max(4, b - a)}%"></i></span>
+      <span class="hi2">${Math.round(d.temperature_2m_max[k])}°</span></div>`;
+  });
+
+  const uv = d.uv_index_max[0];
+  const air = w.air;
+  const vis = c.visibility != null ? (c.visibility >= 1000 ? (c.visibility / 1000).toFixed(c.visibility >= 10000 ? 0 : 1) + 'km' : Math.round(c.visibility) + 'm') : '-';
+
   $('#weather').innerHTML = `
     <div class="place">📍 ${place}</div>
-    <div class="now"><span class="icon">${icon}</span><span class="temp">${Math.round(c.temperature_2m)}°</span></div>
+    <div class="now"><span class="icon">${icon(c.weather_code, c.is_day)}</span><span class="temp">${Math.round(c.temperature_2m)}°</span></div>
     <div class="desc">${desc}</div>
-    <div class="hilo">최고 ${Math.round(d.temperature_2m_max[0])}° · 최저 ${Math.round(d.temperature_2m_min[0])}°</div>
-    <div class="grid">
-      <div>체감<b>${Math.round(c.apparent_temperature)}°</b></div>
-      <div>습도<b>${c.relative_humidity_2m}%</b></div>
-      <div>바람<b>${c.wind_speed_10m.toFixed(1)}m/s</b></div>
-    </div>
-    <div class="grid" style="grid-template-columns:1fr;margin-top:8px">
-      <div>비 올 확률<b>${d.precipitation_probability_max[0] ?? 0}%</b></div>
-    </div>
-    <div class="hours">${hours}</div>`;
+    <div class="hilo">최고 ${Math.round(d.temperature_2m_max[0])}° · 최저 ${Math.round(d.temperature_2m_min[0])}° · 체감 ${Math.round(c.apparent_temperature)}°</div>
+    <div class="summary glass-sm">${summaryText(w)}</div>
+
+    <div class="sec glass-sm"><h3>🕒 시간별 예보</h3><div class="hours">${hours}</div></div>
+    <div class="sec glass-sm"><h3>📅 7일 예보</h3><div class="days">${days}</div></div>
+
+    <div class="tiles">
+      <div class="tile glass-sm"><h3>😷 미세먼지</h3>
+        ${air ? `<div class="big">${pm10Grade(air.pm10)}</div>
+        <div class="small">미세 ${Math.round(air.pm10)} · 초미세 ${Math.round(air.pm2_5)}<br>초미세먼지 ${pm25Grade(air.pm2_5)}</div>`
+        : `<div class="big">-</div><div class="small">정보 없음</div>`}</div>
+      <div class="tile glass-sm"><h3>🔆 자외선</h3>
+        <div class="big">${Math.round(uv)} ${uvGrade(uv)}</div>
+        <div class="meter"><b style="left:${Math.min(100, uv / 11 * 100)}%"></b></div></div>
+      <div class="tile glass-sm"><h3>💨 바람</h3>
+        <div class="big">${c.wind_speed_10m.toFixed(1)}<small style="font-size:15px">m/s</small>
+          <span class="arrow" style="transform:rotate(${c.wind_direction_10m + 180}deg)">↑</span></div>
+        <div class="small">${windName(c.wind_direction_10m)}</div></div>
+      ${sunTile(d)}
+      <div class="tile glass-sm"><h3>💧 습도</h3>
+        <div class="big">${c.relative_humidity_2m}%</div>
+        <div class="meter" style="background:linear-gradient(90deg,#ffd98a,#7fd3ff,#3a7bff)"><b style="left:${c.relative_humidity_2m}%"></b></div></div>
+      <div class="tile glass-sm"><h3>☔ 강수량</h3>
+        <div class="big">${d.precipitation_sum[0].toFixed(1)}mm</div>
+        <div class="small">오늘 하루 · 비 올 확률 ${d.precipitation_probability_max[0] ?? 0}%</div></div>
+      <div class="tile glass-sm"><h3>🌡️ 기압</h3>
+        <div class="big">${Math.round(c.pressure_msl)}</div><div class="small">hPa</div></div>
+      <div class="tile glass-sm"><h3>👀 가시거리</h3>
+        <div class="big">${vis}</div><div class="small">${c.visibility < 1000 ? '앞이 잘 안 보여요' : c.visibility < 5000 ? '조금 뿌예요' : '잘 보여요'}</div></div>
+    </div>`;
   $('#subtitle').textContent = sentence(c.weather_code);
+  setTheme(c.weather_code, c.is_day);
 }
 
-function renderResult(w, name) {
+/* ---------- 결과 카드 ---------- */
+function renderResult(w, name, sub) {
   const c = w.current, d = w.daily;
-  const [desc, icon] = wmo(c.weather_code);
+  const [desc] = wmo(c.weather_code);
+  const local = new Date(c.time);
+  let days = '';
+  for (let k = 1; k <= 3 && k < d.time.length; k++) {
+    const dt = new Date(d.time[k] + 'T00:00');
+    days += `<div>${k === 1 ? '내일' : DAY[dt.getDay()]}<div class="i">${icon(d.weather_code[k])}</div>
+      <div class="t">${Math.round(d.temperature_2m_min[k])}° / ${Math.round(d.temperature_2m_max[k])}°</div></div>`;
+  }
   $('#resultBox').innerHTML = `
-    <div class="cap">오늘의 ${name} 날씨</div>
-    <div class="rnow"><span class="icon">${icon}</span><span class="temp">${Math.round(c.temperature_2m)}°</span></div>
+    <div class="cap"><span>오늘의 ${name} 날씨${sub ? ` (${sub})` : ''}</span><span>현지 ${local.getHours()}:${String(local.getMinutes()).padStart(2,'0')}</span></div>
+    <div class="rnow"><span class="icon">${icon(c.weather_code, c.is_day)}</span><span class="temp">${Math.round(c.temperature_2m)}°</span></div>
     <div class="rdesc">${desc}</div>
     <div class="rhilo">최고 ${Math.round(d.temperature_2m_max[0])}° · 최저 ${Math.round(d.temperature_2m_min[0])}°</div>
     <div class="rgrid">
       <div>체감<b>${Math.round(c.apparent_temperature)}°</b></div>
       <div>습도<b>${c.relative_humidity_2m}%</b></div>
       <div>비 확률<b>${d.precipitation_probability_max[0] ?? 0}%</b></div>
-    </div>`;
+      <div>바람<b>${c.wind_speed_10m.toFixed(1)}</b></div>
+    </div>
+    <div class="rdays">${days}</div>`;
 }
+
+/* ---------- 배경 효과 (비·눈·별·번개) ---------- */
+const bg = $('#bg'), fx = $('#fx'), ctx = fx.getContext('2d');
+let fxKind = 'night', parts = [], dpr = Math.min(2, window.devicePixelRatio || 1);
+function resize() { fx.width = innerWidth * dpr; fx.height = innerHeight * dpr; }
+addEventListener('resize', resize); resize();
+function setTheme(code, day) {
+  const t = themeOf(code, day);
+  bg.className = t;
+  fxKind = t.split(' ')[0];
+  const W = fx.width, H = fx.height;
+  const n = fxKind === 'rain' ? 140 : fxKind === 'storm' ? 110 : fxKind === 'snow' ? 90 : fxKind === 'night' ? 90 : 0;
+  parts = Array.from({ length: n }, () => ({
+    x: Math.random() * W, y: Math.random() * H,
+    v: (fxKind === 'snow' ? 0.6 + Math.random() : 10 + Math.random() * 8) * dpr,
+    r: (fxKind === 'snow' ? 1.5 + Math.random() * 2.5 : 0.6 + Math.random() * 1.2) * dpr,
+    p: Math.random() * Math.PI * 2
+  }));
+}
+function frame() {
+  const W = fx.width, H = fx.height;
+  ctx.clearRect(0, 0, W, H);
+  if (fxKind === 'rain' || fxKind === 'storm') {
+    ctx.strokeStyle = 'rgba(200,225,255,.45)'; ctx.lineWidth = dpr;
+    ctx.beginPath();
+    for (const p of parts) {
+      ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.v * .15, p.y + p.v * 1.4);
+      p.y += p.v; p.x -= p.v * .1;
+      if (p.y > H) { p.y = -20; p.x = Math.random() * W * 1.1; }
+    }
+    ctx.stroke();
+    if (fxKind === 'storm' && Math.random() < 0.004) lightning();
+  } else if (fxKind === 'snow') {
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (const p of parts) {
+      p.p += 0.02; p.y += p.v; p.x += Math.sin(p.p) * 0.6 * dpr;
+      if (p.y > H) { p.y = -10; p.x = Math.random() * W; }
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+    }
+  } else if (fxKind === 'night') {
+    for (const p of parts) {
+      p.p += 0.03;
+      ctx.fillStyle = `rgba(255,255,255,${0.25 + 0.6 * Math.abs(Math.sin(p.p))})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y * 0.7, p.r, 0, 7); ctx.fill();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+async function lightning() {
+  const f = $('#flash');
+  f.style.transition = 'none'; f.style.opacity = .55;
+  await wait(70); f.style.opacity = 0;
+  await wait(90); f.style.opacity = .35;
+  await wait(60); f.style.transition = 'opacity .6s'; f.style.opacity = 0;
+}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(frame);
 
 /* ---------- 내 위치 날씨 ---------- */
 let myWeather = null;
 function loadMyWeather() {
   const fallback = async (why) => {
-    // 위치를 못 받으면 서울로
     const w = await getWeather(37.5665, 126.978);
     myWeather = w;
     renderMain(w, '서울 (' + why + ')');
@@ -453,14 +677,15 @@ async function answer(text) {
   try {
     const p = extractPlace(text);
     const place = await findPlace(p);
-    let w, name;
-    if (place) { w = await getWeather(place.la, place.lo); name = place.label; }
+    let w, name, sub = '';
+    if (place) { w = await getWeather(place.la, place.lo); name = place.label; sub = place.sub; }
     else { w = myWeather || await getWeather(37.5665, 126.978); name = '우리 동네'; }
-    renderResult(w, name);
+    renderResult(w, name, sub);
     $('#subtitle').textContent = sentence(w.current.weather_code);
     await wait(1400);
     $('#bubble').classList.remove('show');
     $('#result').classList.add('show');
+    setTheme(w.current.weather_code, w.current.is_day); // 배경도 그곳 날씨로
     setState('answer');
   } catch (e) {
     $('#bubble').textContent = e.message;
@@ -518,16 +743,22 @@ $('#typeBox').addEventListener('submit', e => {
 
 function closeResult() {
   $('#result').classList.remove('show');
-  if (myWeather) $('#subtitle').textContent = sentence(myWeather.current.weather_code);
+  if (myWeather) {
+    $('#subtitle').textContent = sentence(myWeather.current.weather_code);
+    setTheme(myWeather.current.weather_code, myWeather.current.is_day);
+  }
   setState('open');
 }
 $('#result').addEventListener('click', closeResult);
 
-/* ---------- 카드 쓸어올리기 / 내리기 ---------- */
+/* ---------- 카드 쓸어올리기 / 내리기 (손잡이 부분) ---------- */
 let startY = null, startTop = 0, moved = false;
 card.addEventListener('pointerdown', e => {
   if (e.target.closest('button')) return;
   if (listening) { stopListen(); return; }
+  // 카드가 열려 있으면 손잡이에서만 끌기 (안쪽은 스크롤)
+  const onGrab = e.target.closest('#grab');
+  if (!onGrab && (state === 'open' || state === 'full')) return;
   startY = e.clientY;
   startTop = card.offsetTop;
   moved = false;
@@ -550,15 +781,15 @@ function endDrag(e) {
   if (state === 'answer' || state === 'ask') { if (dy < -40 || !moved) closeResult(); return; }
   if (dy > 60) setState('closed');
   else if (dy < -60) setState(state === 'closed' ? 'open' : 'full');
-  else if (!moved && state === 'closed') setState('open');
+  else if (!moved) setState(state === 'closed' ? 'open' : state === 'open' ? 'full' : 'open');
 }
 card.addEventListener('pointerup', endDrag);
 card.addEventListener('pointercancel', endDrag);
 
 /* ---------- 시작 연출 ---------- */
-const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   setState('intro');
+  setTheme(0, new Date().getHours() >= 7 && new Date().getHours() < 18 ? 1 : 0);
   loadMyWeather();
   await wait(1300);
   $('#header').style.top = '4%';
