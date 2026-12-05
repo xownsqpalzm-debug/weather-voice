@@ -327,6 +327,9 @@
   #result .rdays .i .wi { width: 32px; height: 32px; }
   .arrow svg { width: 22px; height: 22px; display: block; }
 
+  /* 유리 위 물 효과 층 */
+  #wet { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+
   @media (prefers-reduced-motion: reduce) { #bg .blob, .wi * { animation: none !important; } }
 </style>
 </head>
@@ -380,6 +383,7 @@
     <div class="tip">누르면 닫혀요</div>
   </div>
 </div>
+<canvas id="wet"></canvas>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -714,6 +718,241 @@ async function lightning() {
   await wait(60); f.style.transition = 'opacity .6s'; f.style.opacity = 0;
 }
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(frame);
+
+/* ---------- 유리 위 물: 튀기고, 고이고, 흘러내리고, 떨어지기 ---------- */
+const wet = $('#wet'), wx = wet.getContext('2d');
+function wetResize() { wet.width = innerWidth * dpr; wet.height = innerHeight * dpr; wx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+addEventListener('resize', wetResize); wetResize();
+
+const BIN = 4;               // 윗면 물 칸 너비(px)
+const PANELS = [
+  { el: card,          r: 36, ok: () => true },
+  { el: $('#result'),  r: 32, ok: () => $('#result').classList.contains('show') },
+  { el: $('#bubble'),  r: 24, ok: () => $('#bubble').classList.contains('show') },
+];
+PANELS.forEach(p => { p.pool = []; p.beads = []; p.over = [0, 0]; });
+let fgRain = [], sparks = [], drips = [];
+const rainRate = () => fxKind === 'storm' ? 1.7 : fxKind === 'rain' ? 1 : 0;
+
+function splash(x, y, n = 4, power = 1) {
+  for (let i = 0; i < n; i++) sparks.push({
+    x, y, vx: (Math.random() - .5) * 3 * power, vy: -(1.2 + Math.random() * 2.4) * power,
+    r: .6 + Math.random() * .9, life: 22 + Math.random() * 12
+  });
+}
+function addBead(p, x, y, r, slide = false) {
+  if (!slide) for (const o of p.beads) {
+    const dx = o.x - x, dy = o.y - y;
+    if (dx * dx + dy * dy < (o.r + r) * (o.r + r)) { o.r = Math.min(5, Math.sqrt(o.r * o.r + r * r)); return; }
+  }
+  if (p.beads.length > 180) p.beads.shift();
+  p.beads.push({ x, y, r, vy: 0, slide, dist: 0, wob: Math.random() * 6 });
+}
+function drawBead(x, y, r, stretch = 1) {
+  wx.beginPath();
+  wx.ellipse(x, y, r, r * stretch, 0, 0, Math.PI * 2);
+  const g = wx.createRadialGradient(x - r * .35, y - r * .45, r * .05, x, y, r * stretch);
+  g.addColorStop(0, 'rgba(255,255,255,.95)');
+  g.addColorStop(.3, 'rgba(230,242,255,.35)');
+  g.addColorStop(.8, 'rgba(40,70,110,.35)');
+  g.addColorStop(1, 'rgba(10,25,50,.6)');
+  wx.fillStyle = g; wx.fill();
+  wx.strokeStyle = 'rgba(255,255,255,.45)'; wx.lineWidth = .7; wx.stroke();
+  // 아래쪽에 비치는 빛
+  wx.beginPath(); wx.arc(x + r * .25, y + r * .45 * stretch, r * .28, 0, Math.PI * 2);
+  wx.fillStyle = 'rgba(255,255,255,.25)'; wx.fill();
+}
+function roundClip(b, r) {
+  wx.beginPath();
+  if (wx.roundRect) wx.roundRect(b.left, b.top, b.width, b.height, r); else wx.rect(b.left, b.top, b.width, b.height);
+  wx.clip();
+}
+
+function wetFrame() {
+  const W = innerWidth, H = innerHeight, rate = rainRate();
+  wx.clearRect(0, 0, W, H);
+
+  // 창 위치 (움직이는 창에 물이 같이 붙어 다니도록 창 기준 좌표로 저장)
+  const rects = PANELS.map(p => {
+    const b = p.el.getBoundingClientRect();
+    const n = Math.max(1, Math.ceil(b.width / BIN));
+    if (p.pool.length !== n) p.pool = new Array(n).fill(0);
+    return p.ok() && b.bottom > 0 && b.top < H && b.width > 0 ? b : null;
+  });
+
+  // 앞쪽 빗줄기 만들기
+  if (rate) {
+    const n = Math.random() < .6 * rate ? (rate > 1 ? 2 : 1) : 0;
+    for (let i = 0; i < n; i++) fgRain.push({
+      x: Math.random() * W * 1.1, y: -20, v: 10 + Math.random() * 6,
+      face: Math.random() < .35, stopY: Math.random() * H
+    });
+  }
+
+  // 빗줄기 움직이기 + 부딪힘
+  wx.strokeStyle = 'rgba(225,240,255,.6)'; wx.lineWidth = 1.1; wx.lineCap = 'round';
+  wx.beginPath();
+  for (let i = fgRain.length - 1; i >= 0; i--) {
+    const d = fgRain[i], ny = d.y + d.v, nx = d.x - d.v * .1;
+    let hit = false;
+    for (let k = 0; k < PANELS.length && !hit; k++) {
+      const b = rects[k]; if (!b) continue;
+      const p = PANELS[k];
+      if (!d.face && d.y < b.top && ny >= b.top && nx > b.left + 3 && nx < b.right - 3) {
+        // 윗면에 떨어짐 → 튀고 고임
+        splash(nx, b.top, 3 + (Math.random() * 3 | 0));
+        const i0 = Math.floor((nx - b.left) / BIN);
+        if (p.pool[i0] != null) p.pool[i0] += 1.1;
+        hit = true;
+      } else if (d.face && d.y < d.stopY && ny >= d.stopY && nx > b.left && nx < b.right && ny > b.top + 6 && ny < b.bottom - 4) {
+        // 앞면에 맺힘
+        addBead(p, nx - b.left, ny - b.top, 1.2 + Math.random() * 1.6);
+        splash(nx, ny, 2, .5);
+        hit = true;
+      }
+    }
+    if (hit || ny > H + 20) { fgRain.splice(i, 1); continue; }
+    wx.moveTo(d.x, d.y); wx.lineTo(nx, ny + d.v * .6);
+    d.x = nx; d.y = ny;
+  }
+  wx.stroke();
+
+  // 창마다: 고인 물, 맺힌 물방울
+  PANELS.forEach((p, k) => {
+    const b = rects[k];
+    const pool = p.pool, n = pool.length, flatL = p.r / BIN, flatR = n - p.r / BIN;
+
+    // 물이 옆으로 퍼짐
+    const nxt = pool.slice();
+    for (let i = 0; i < n; i++) {
+      const l = pool[i - 1] ?? pool[i], r = pool[i + 1] ?? pool[i];
+      nxt[i] += .22 * (l + r - 2 * pool[i]);
+    }
+    for (let i = 0; i < n; i++) {
+      pool[i] = Math.max(0, nxt[i] * (rate ? .9993 : .99));
+      // 둥근 모서리 쪽 물은 옆으로 흘러내림
+      if (i < flatL || i > flatR) {
+        const out = pool[i] * .09; pool[i] -= out; p.over[i < flatL ? 0 : 1] += out;
+      }
+      // 너무 많이 고이면 앞면으로 넘쳐 흐름
+      if (pool[i] > 7 && b && Math.random() < .05) {
+        pool[i] -= 4;
+        addBead(p, i * BIN + BIN / 2, 4, 2.6 + Math.random() * .8, true);
+      }
+    }
+    // 모서리로 넘친 물 → 옆면 따라 흘러 떨어짐
+    for (const side of [0, 1]) {
+      if (p.over[side] > 3.5 && b) {
+        p.over[side] -= 3.5;
+        addBead(p, side ? b.width - 2.5 : 2.5, p.r * .55, 2.4 + Math.random() * .6, true);
+      }
+    }
+    if (!b) return;
+
+    // 고인 물 그리기
+    const cr = Math.min(p.r, b.height / 2, b.width / 2);
+    const edgeY = x => {                // 둥근 모서리 높이
+      const dx = x < cr ? cr - x : x > b.width - cr ? x - (b.width - cr) : 0;
+      return cr - Math.sqrt(Math.max(0, cr * cr - dx * dx));
+    };
+    const x0 = cr * .35, x1 = b.width - cr * .35;
+    wx.beginPath();
+    wx.moveTo(b.left + x0, b.top + edgeY(x0) + 1);
+    for (let i = 0; i < n; i++) {
+      const x = i * BIN + BIN / 2;
+      if (x < x0 || x > x1) continue;
+      const h = Math.min(8, Math.sqrt(pool[i]) * 1.8) * (1 - edgeY(x) / cr);
+      wx.lineTo(b.left + x, b.top + edgeY(x) + 1 - h);
+    }
+    wx.lineTo(b.left + x1, b.top + edgeY(x1) + 1);
+    for (let x = x1; x >= x0; x -= BIN) wx.lineTo(b.left + x, b.top + edgeY(x) + 1.5);
+    wx.closePath();
+    const pg = wx.createLinearGradient(0, b.top - 6, 0, b.top + 2);
+    pg.addColorStop(0, 'rgba(255,255,255,.75)');
+    pg.addColorStop(.4, 'rgba(190,225,255,.45)');
+    pg.addColorStop(1, 'rgba(120,170,220,.25)');
+    wx.fillStyle = pg; wx.fill();
+
+    // 앞면 물방울
+    wx.save();
+    roundClip(b, p.r);
+    const beads = p.beads;
+    for (let i = beads.length - 1; i >= 0; i--) {
+      const d = beads[i];
+      if (!d.slide && d.r > 3.2) d.slide = true;        // 커지면 미끄러지기 시작
+      if (d.slide) {
+        // 멈칫멈칫 내려가기
+        d.vy += Math.random() < .08 ? -d.vy * .8 : .05 + d.r * .012;
+        d.vy = Math.min(d.vy, 1.2 + d.r * .35);
+        const step = Math.max(0, d.vy);
+        d.y += step; d.dist += step;
+        d.wob += .07; d.x += Math.sin(d.wob) * .18;
+        if (d.x < 2.5) d.x = 2.5; if (d.x > b.width - 2.5) d.x = b.width - 2.5;
+        // 지나간 자리에 작은 물방울 남기기
+        if (d.dist > 9) {
+          d.dist = 0;
+          if (Math.random() < .55 && d.r > 1.6) { addBead(p, d.x + (Math.random() - .5), d.y - d.r * 1.4, .5 + Math.random() * .6); d.r -= .05; }
+        }
+        // 가는 길의 물방울 합치기
+        for (let j = beads.length - 1; j >= 0; j--) {
+          const o = beads[j];
+          if (o === d) continue;
+          const dx = o.x - d.x, dy = o.y - d.y;
+          if (dx * dx + dy * dy < (o.r + d.r) * (o.r + d.r)) {
+            d.r = Math.min(5, Math.sqrt(d.r * d.r + o.r * o.r));
+            beads.splice(j, 1);
+            if (j < i) i--;
+          }
+        }
+        // 아래 끝 → 뚝 떨어짐
+        if (d.y > b.height - 1) {
+          drips.push({ x: b.left + d.x, y: b.bottom, vy: 1, r: Math.max(1.6, d.r * .8), from: k });
+          beads.splice(i, 1);
+          continue;
+        }
+      } else {
+        d.r -= rate ? .0006 : .004;                     // 천천히 마름
+        if (d.r < .45) { beads.splice(i, 1); continue; }
+      }
+      drawBead(b.left + d.x, b.top + d.y, d.r, d.slide ? 1.25 : 1);
+    }
+    wx.restore();
+  });
+
+  // 떨어지는 물방울
+  for (let i = drips.length - 1; i >= 0; i--) {
+    const d = drips[i], ny = d.y + d.vy;
+    d.vy = Math.min(d.vy + .32, 14);
+    let hit = false;
+    for (let k = 0; k < PANELS.length && !hit; k++) {
+      const b = rects[k];
+      if (!b || k === d.from) continue;
+      if (d.y < b.top && ny >= b.top && d.x > b.left && d.x < b.right) {
+        splash(d.x, b.top, 5, 1.2);
+        const i0 = Math.floor((d.x - b.left) / BIN);
+        if (PANELS[k].pool[i0] != null) PANELS[k].pool[i0] += 2;
+        hit = true;
+      }
+    }
+    if (hit || ny > H + 10) { if (!hit && ny > H) splash(d.x, H - 1, 4, 1); drips.splice(i, 1); continue; }
+    d.y = ny;
+    drawBead(d.x, d.y, d.r, 1 + Math.min(.8, d.vy * .06));
+  }
+
+  // 튀는 물보라
+  wx.fillStyle = 'rgba(235,245,255,.85)';
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i];
+    s.vy += .22; s.x += s.vx; s.y += s.vy; s.life--;
+    if (s.life <= 0) { sparks.splice(i, 1); continue; }
+    wx.globalAlpha = Math.min(1, s.life / 12);
+    wx.beginPath(); wx.arc(s.x, s.y, s.r, 0, Math.PI * 2); wx.fill();
+  }
+  wx.globalAlpha = 1;
+
+  requestAnimationFrame(wetFrame);
+}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(wetFrame);
 
 /* ---------- 내 위치 날씨 ---------- */
 let myWeather = null;
