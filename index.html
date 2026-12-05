@@ -115,6 +115,38 @@
     margin: env(safe-area-inset-top) auto env(safe-area-inset-bottom);
   }
 
+  /* ---------- 저장한 도시 넘겨 보기 ---------- */
+  #weather { transition: opacity .4s, transform .22s ease-in; }
+  #weather.outL { transform: translateX(-35%); opacity: 0; }
+  #weather.outR { transform: translateX(35%); opacity: 0; }
+  #weather.inR, #weather.inL { transition: none; animation: pageIn .45s cubic-bezier(.2,.9,.3,1.15); }
+  #weather.inL { animation-name: pageInL; }
+  @keyframes pageIn { from { transform: translateX(35%); opacity: 0; } }
+  @keyframes pageInL { from { transform: translateX(-35%); opacity: 0; } }
+  #weather.drag { transition: none; }
+  #dots {
+    position: absolute; left: 50%; bottom: 33px; transform: translateX(-50%); z-index: 4;
+    display: flex; gap: 6px; align-items: center; padding: 7px 10px; border-radius: 12px;
+    background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.18);
+    transition: opacity .4s;
+  }
+  #dots:empty { display: none; }
+  #dots i { width: 7px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.4); cursor: pointer; transition: width .35s var(--ease), background .3s; }
+  #dots i.on { width: 18px; background: #fff; }
+  #app.full #dots, #app.closed #dots, #app.ask #dots, #app.answer #dots, #app.chat #dots { opacity: 0; pointer-events: none; }
+  .place .delc {
+    margin-left: 6px; padding: 2px 9px; border-radius: 10px; font-size: 12px; cursor: pointer;
+    color: #fff; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.3); font-family: 'Gowun Dodum';
+  }
+  #saveCity {
+    position: absolute; top: 14px; right: 14px; z-index: 2;
+    display: flex; align-items: center; gap: 4px; padding: 6px 12px 6px 9px; border-radius: 16px;
+    color: #fff; font-family: 'Gowun Dodum'; font-size: 13px; cursor: pointer;
+  }
+  #saveCity svg { width: 16px; height: 16px; }
+  #saveCity.on svg { fill: #ffd34d; stroke: #ffd34d; }
+  #saveCity[hidden] { display: none; }
+
   /* ---------- 옷차림 캐릭터 ---------- */
   .outfit { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 8px; margin-top: 12px; cursor: pointer; }
   .outfit .kid { width: 112px; height: 128px; flex: none; overflow: visible; filter: drop-shadow(0 4px 8px rgba(0,0,0,.25)); }
@@ -470,6 +502,7 @@
   #app.chat #cardMic, #app.chat #chatBtn { opacity: 0; pointer-events: none; }
   #app.full #chatBtn, #app.ask #chatBtn, #app.answer #chatBtn { opacity: 0; pointer-events: none; }
   #result h2 { position: relative; font-family: 'Do Hyeon', sans-serif; font-weight: normal; font-size: 24px; text-align: center; margin-bottom: 12px; }
+  #result.savable h2 { text-align: left; padding-left: 6px; }
   #result .box { padding: 12px 14px 14px; }
   #result .cap { font-size: 13px; opacity: .85; display: flex; justify-content: space-between; }
   #result .rnow { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; }
@@ -637,6 +670,7 @@
     <div id="weather"><div class="loading">날씨 정보들<small>위치를 확인하는 중…</small></div></div>
     <div id="wave" class="spec" data-max="84"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
     <div id="stopHint">누르면 듣기를 멈춰요</div>
+    <div id="dots"></div>
     <button id="chatBtn" class="glass-sm" aria-label="AI와 대화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="3"/></svg></button>
     <button id="cardMic" aria-label="음성으로 묻기">
       <svg viewBox="0 0 24 28" fill="currentColor"><rect x="7" y="1" width="10" height="16" rx="5"/><path d="M3.5 13a8.5 8.5 0 0 0 17 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="10.8" y="21" width="2.4" height="4"/></svg>
@@ -652,6 +686,7 @@
 
   <div id="result" class="glass">
     <h2>웹에서 찾은 결과입니다</h2>
+    <button id="saveCity" class="glass-sm" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span>저장</span></button>
     <div class="box glass-sm" id="resultBox"></div>
     <div class="tip">누르면 닫혀요</div>
   </div>
@@ -908,7 +943,8 @@ function sunTile(d) {
       ${up ? `<circle cx="${x}" cy="${y}" r="5" fill="#ffe27a"/>` : ''}</svg>
     <div class="small">일출 ${hm(d.sunrise[0])} · 일몰 ${hm(d.sunset[0])}</div></div>`;
 }
-function renderMain(w, place) {
+function renderMain(w, place, isCity = false) {
+  curW = w;
   const c = w.current, d = w.daily, h = w.hourly;
   const [desc] = wmo(c.weather_code);
   const i0 = hourIndex(w);
@@ -942,7 +978,7 @@ function renderMain(w, place) {
   const vis = c.visibility != null ? (c.visibility >= 1000 ? (c.visibility / 1000).toFixed(c.visibility >= 10000 ? 0 : 1) + 'km' : Math.round(c.visibility) + 'm') : '-';
 
   $('#weather').innerHTML = `
-    <div class="place">${ui('pin')}${place}</div>
+    <div class="place">${isCity ? '' : ui('pin')}${place}${isCity ? '<button class="delc">삭제</button>' : ''}</div>
     <div class="now"><span class="icon">${icon(c.weather_code, c.is_day)}</span><span class="temp">${Math.round(c.temperature_2m)}°</span></div>
     <div class="desc">${desc}</div>
     <div class="hilo">최고 ${Math.round(d.temperature_2m_max[0])}° · 최저 ${Math.round(d.temperature_2m_min[0])}° · 체감 ${Math.round(c.apparent_temperature)}°</div>
@@ -1343,20 +1379,20 @@ function wetFrame() {
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(wetFrame);
 
 /* ---------- 내 위치 날씨 ---------- */
-let myWeather = null;
+let myWeather = null, myPlace = '현재 위치', curW = null;
 function loadMyWeather() {
   const fallback = async (why) => {
     const w = await getWeather(37.5665, 126.978);
-    myWeather = w;
-    renderMain(w, '서울 (' + why + ')');
+    myWeather = w; myPlace = '서울 (' + why + ')';
+    if (page === 0) renderMain(w, myPlace);
   };
   if (!navigator.geolocation) return fallback('위치 사용 불가');
   navigator.geolocation.getCurrentPosition(async pos => {
     const { latitude: la, longitude: lo } = pos.coords;
     try {
       const [w, name] = await Promise.all([getWeather(la, lo), placeName(la, lo)]);
-      myWeather = w;
-      renderMain(w, name);
+      myWeather = w; myPlace = name;
+      if (page === 0) renderMain(w, name);
     } catch (e) {
       $('#weather').innerHTML = `<div class="loading">날씨를 못 불러왔어요<small>${e.message}</small></div>`;
     }
@@ -1410,6 +1446,9 @@ async function answer(text) {
     let w, name, sub = '';
     if (place) { w = await getWeather(place.la, place.lo); name = place.label; sub = place.sub; }
     else { w = myWeather || await getWeather(37.5665, 126.978); name = '우리 동네'; }
+    lastPlace = place ? { name: place.label, sub: place.sub || '', la: place.la, lo: place.lo } : null;
+    if (lastPlace) pageCache[cityKey(lastPlace)] = { w, t: Date.now() };
+    updateSaveBtn();
     renderResult(w, name, sub);
     setSub(sentence(w.current.weather_code));
     await wait(1400);
@@ -1739,7 +1778,7 @@ function daySummary(w, date) {
   return parts.join(' ');
 }
 function openDay(k) {
-  const w = myWeather;
+  const w = curW || myWeather;
   if (!w) return;
   const d = w.daily, date = d.time[k];
   const dt = new Date(date + 'T00:00');
@@ -1791,11 +1830,117 @@ function closeDay() {
   $('#dayPop').classList.remove('show');
 }
 $('#weather').addEventListener('click', e => {
+  if (noClick) return;
   const row = e.target.closest('.dayrow');
   if (row) openDay(+row.dataset.k);
 });
 $('#dayClose').addEventListener('click', e => { e.stopPropagation(); closeDay(); });
 $('#dayBg').addEventListener('click', closeDay);
+
+/* ---------- 저장한 도시 넘겨 보기 ---------- */
+let cities = [];
+try { cities = JSON.parse(localStorage.getItem('wv-cities') || '[]'); } catch {}
+let page = 0, lastPlace = null, noClick = false;
+const pageCache = {};
+const cityKey = c => (+c.la).toFixed(2) + ',' + (+c.lo).toFixed(2);
+const saveCities = () => localStorage.setItem('wv-cities', JSON.stringify(cities));
+const isSaved = c => cities.some(x => cityKey(x) === cityKey(c));
+function drawDots() {
+  const n = cities.length + 1;
+  $('#dots').innerHTML = n > 1 ? Array.from({ length: n }, (_, i) => `<i class="${i === page ? 'on' : ''}" data-p="${i}"></i>`).join('') : '';
+}
+function updateSaveBtn() {
+  const b = $('#saveCity');
+  b.hidden = !lastPlace;
+  $('#result').classList.toggle('savable', !!lastPlace);
+  if (!lastPlace) return;
+  const on = isSaved(lastPlace);
+  b.classList.toggle('on', on);
+  b.querySelector('span').textContent = on ? '저장됨' : '저장';
+}
+$('#saveCity').addEventListener('click', e => {
+  e.stopPropagation();
+  if (!lastPlace) return;
+  if (isSaved(lastPlace)) cities = cities.filter(x => cityKey(x) !== cityKey(lastPlace));
+  else {
+    if (cities.length >= 8) cities.shift();   // 최대 8곳
+    cities.push(lastPlace);
+  }
+  if (page > cities.length) page = 0;
+  saveCities(); drawDots(); updateSaveBtn();
+});
+async function showPage(i, dir = 0) {
+  const n = cities.length + 1;
+  i = ((i % n) + n) % n;
+  const W = $('#weather');
+  if (dir) { W.classList.remove('inR', 'inL'); W.classList.add(dir > 0 ? 'outL' : 'outR'); await wait(220); }
+  page = i; drawDots();
+  try {
+    if (i === 0) { if (myWeather) renderMain(myWeather, myPlace); }
+    else {
+      const c = cities[i - 1], k = cityKey(c), hit = pageCache[k];
+      let w;
+      if (hit && Date.now() - hit.t < 600000) w = hit.w;
+      else {
+        W.innerHTML = `<div class="loading">${c.name}<small>날씨를 불러오는 중…</small></div>`;
+        W.classList.remove('outL', 'outR');
+        w = await getWeather(c.la, c.lo);
+        pageCache[k] = { w, t: Date.now() };
+      }
+      if (page === i) renderMain(w, c.name + (c.sub && c.sub !== c.name ? ' · ' + c.sub : ''), true);
+    }
+  } catch (e) {
+    W.innerHTML = `<div class="loading">날씨를 못 불러왔어요<small>${e.message}</small></div>`;
+  }
+  W.scrollTop = 0;
+  W.classList.remove('outL', 'outR');
+  if (dir) { void W.offsetWidth; W.classList.add(dir > 0 ? 'inR' : 'inL'); }
+}
+$('#weather').addEventListener('animationend', e => { if (e.target.id === 'weather') e.target.classList.remove('inR', 'inL'); });
+$('#dots').addEventListener('click', e => {
+  e.stopPropagation();
+  const d = e.target.closest('i[data-p]');
+  if (d && +d.dataset.p !== page) showPage(+d.dataset.p, +d.dataset.p > page ? 1 : -1);
+});
+// 카드 안을 옆으로 밀면 다음/이전 도시
+{
+  const W = $('#weather');
+  let sx = null, sy = 0, swiping = false;
+  W.addEventListener('pointerdown', e => {
+    if (!cities.length || e.target.closest('.hours')) return;
+    sx = e.clientX; sy = e.clientY; swiping = false;
+  });
+  W.addEventListener('pointermove', e => {
+    if (sx === null) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!swiping && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) { swiping = true; W.classList.add('drag'); }
+    if (swiping) { W.style.transform = `translateX(${dx * .55}px)`; W.style.opacity = 1 - Math.min(.6, Math.abs(dx) / 500); }
+  });
+  const end = e => {
+    if (sx === null) return;
+    const dx = (e.clientX ?? sx) - sx;
+    sx = null;
+    W.classList.remove('drag'); W.style.transform = ''; W.style.opacity = '';
+    if (swiping) {
+      noClick = true; setTimeout(() => noClick = false, 80);
+      if (Math.abs(dx) > 60) showPage(page + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    }
+    swiping = false;
+  };
+  W.addEventListener('pointerup', end);
+  W.addEventListener('pointercancel', () => { sx = null; swiping = false; W.classList.remove('drag'); W.style.transform = ''; W.style.opacity = ''; });
+}
+// 도시 삭제
+$('#weather').addEventListener('click', e => {
+  if (!e.target.closest('.delc')) return;
+  e.stopPropagation();
+  if (page > 0) {
+    cities.splice(page - 1, 1);
+    saveCities();
+    showPage(page - 1, -1);
+  }
+}, true);
+drawDots();
 
 /* ---------- 날씨 질문인지, 대화인지 나누기 ---------- */
 const WEATHER_Q = /날씨|기온|우산|미세먼지|일기예보/;
@@ -1952,9 +2097,10 @@ $('#cform').addEventListener('submit', e => {
 
 function closeResult() {
   $('#result').classList.remove('show');
-  if (myWeather) {
-    setSub(sentence(myWeather.current.weather_code));
-    setTheme(myWeather.current.weather_code, myWeather.current.is_day);
+  const cw = curW || myWeather;
+  if (cw) {
+    setSub(sentence(cw.current.weather_code));
+    setTheme(cw.current.weather_code, cw.current.is_day);
   }
   setState('open');
 }
@@ -2052,6 +2198,13 @@ addEventListener('deviceorientation', e => { if (e.gamma != null) setTilt(e.gamm
   $('#header').style.top = '';
   $('#subtitle').style.opacity = '';
   setState('open');
+  // 날씨를 한 번 보여 주고 다시 아래로 내려가기 (그새 화면을 만지면 그대로 둠)
+  let touched = false;
+  addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
+  const t0 = Date.now();
+  while (!myWeather && Date.now() - t0 < 8000) await wait(200);
+  await wait(3200);
+  if (!touched && state === 'open') setState('closed');
 })();
 </script>
 </body>
