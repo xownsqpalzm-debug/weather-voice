@@ -259,6 +259,19 @@
     z-index: 4;
   }
   #result.show { transform: translateY(0); }
+  #spk {
+    position: absolute; top: 14px; right: 14px; z-index: 2;
+    width: 36px; height: 36px; border-radius: 50%; padding: 0;
+    color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  #spk svg { width: 20px; height: 20px; }
+  #spk .x { display: none; }
+  #spk.muted .w1, #spk.muted .w2 { display: none; }
+  #spk.muted .x { display: block; }
+  #result.speaking #spk .w1 { animation: spkw 1s ease-in-out infinite; }
+  #result.speaking #spk .w2 { animation: spkw 1s ease-in-out infinite .25s; }
+  #result.speaking #spk { box-shadow: 0 0 0 4px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.35); }
+  @keyframes spkw { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
   #result h2 { position: relative; font-family: 'Do Hyeon', sans-serif; font-weight: normal; font-size: 24px; text-align: center; margin-bottom: 12px; }
   #result .box { padding: 12px 14px 14px; }
   #result .cap { font-size: 13px; opacity: .85; display: flex; justify-content: space-between; }
@@ -379,6 +392,13 @@
 
   <div id="result" class="glass">
     <h2>웹에서 찾은 결과입니다</h2>
+    <button id="spk" class="glass-sm" aria-label="말하기 켜기/끄기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/>
+        <path class="w1" d="M15.5 9a4 4 0 0 1 0 6"/><path class="w2" d="M18 6.5a7.5 7.5 0 0 1 0 11"/>
+        <path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/>
+      </svg>
+    </button>
     <div class="box glass-sm" id="resultBox"></div>
     <div class="tip">누르면 닫혀요</div>
   </div>
@@ -1029,6 +1049,7 @@ async function answer(text) {
     $('#result').classList.add('show');
     setTheme(w.current.weather_code, w.current.is_day); // 배경도 그곳 날씨로
     setState('answer');
+    speak(speechText(w, name, sub));
   } catch (e) {
     $('#bubble').textContent = e.message;
     await wait(2200);
@@ -1036,6 +1057,56 @@ async function answer(text) {
     setState('open');
   }
 }
+
+/* ---------- 말로 대답하기 ---------- */
+const TTS = window.speechSynthesis;
+let muted = localStorage.getItem('wv-mute') === '1', lastSpeech = '', unlocked = false;
+$('#spk').classList.toggle('muted', muted);
+const deg = t => (t < 0 ? '영하 ' : '') + Math.abs(Math.round(t)) + '도';
+function speechText(w, name, sub) {
+  const c = w.current, d = w.daily;
+  const [desc] = wmo(c.weather_code);
+  const pp = d.precipitation_probability_max[0] ?? 0;
+  const snow = (c.weather_code >= 71 && c.weather_code <= 77) || c.weather_code === 85 || c.weather_code === 86;
+  const t = [`${name}${sub && sub !== name ? ' ' + sub : ''} 날씨예요.`,
+    `지금 ${deg(c.temperature_2m)}, 날씨는 ${desc}${((desc.charCodeAt(desc.length - 1) - 0xAC00) % 28) ? '이에요' : '예요'}.`,
+    `오늘 최고 ${deg(d.temperature_2m_max[0])}, 최저 ${deg(d.temperature_2m_min[0])}예요.`];
+  if (snow) t.push('눈이 와요. 미끄러지지 않게 조심하세요.');
+  else if (c.weather_code >= 51 || pp >= 50) t.push(`비 올 확률이 ${pp}퍼센트라 우산을 챙기세요.`);
+  else if (pp < 20) t.push('우산은 필요 없어요.');
+  if (c.apparent_temperature <= 0) t.push('체감 온도가 영하라 따뜻하게 입으세요.');
+  else if (d.temperature_2m_max[0] >= 30) t.push('더우니까 물을 많이 마시세요.');
+  return t.join(' ');
+}
+function unlockSpeech() { // 휴대폰은 처음 한 번 손으로 눌러야 소리가 나서 미리 깨워 둠
+  if (!TTS || unlocked) return;
+  unlocked = true;
+  const u = new SpeechSynthesisUtterance(' '); u.volume = 0; TTS.speak(u);
+}
+function speak(text) {
+  lastSpeech = text;
+  if (!TTS || muted) return;
+  TTS.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ko-KR'; u.rate = 1.02; u.pitch = 1.05;
+  const v = TTS.getVoices().find(v => v.lang && v.lang.replace('_', '-').startsWith('ko'));
+  if (v) u.voice = v;
+  u.onstart = () => $('#result').classList.add('speaking');
+  u.onend = u.onerror = () => $('#result').classList.remove('speaking');
+  TTS.speak(u);
+}
+function stopSpeak() {
+  if (TTS) TTS.cancel();
+  $('#result').classList.remove('speaking');
+}
+const isSpeaking = () => $('#result').classList.contains('speaking');
+$('#spk').addEventListener('click', e => {
+  e.stopPropagation();
+  muted = !muted;
+  localStorage.setItem('wv-mute', muted ? '1' : '0');
+  $('#spk').classList.toggle('muted', muted);
+  if (muted) stopSpeak(); else { unlocked = true; speak(lastSpeech); }
+});
 
 /* ---------- 마이크 ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1046,6 +1117,8 @@ function stopListen() { // 듣기 끄기
   stopListenUI();
 }
 function startListen() {
+  if (isSpeaking()) return stopSpeak();   // 말하는 중이면 멈추기만
+  unlockSpeech();
   if (listening) return stopListen();
   if (state === 'answer') closeResult();
   setState('full');
@@ -1080,10 +1153,12 @@ $('#typeBox').addEventListener('submit', e => {
   $('#typeInput').value = '';
   $('#typeInput').blur();
   $('#typeBox').classList.remove('show');
+  unlockSpeech();
   answer(v);
 });
 
 function closeResult() {
+  stopSpeak();
   $('#result').classList.remove('show');
   if (myWeather) {
     $('#subtitle').textContent = sentence(myWeather.current.weather_code);
